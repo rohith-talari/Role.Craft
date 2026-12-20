@@ -3,7 +3,13 @@ import sqlite3
 from pathlib import Path
 
 DB_DIR = Path(__file__).resolve().parent / "data"
-DB_PATH = Path(os.environ.get("RESUMEBRUT_DB_PATH", str(DB_DIR / "resumebrut.db")))
+if os.environ.get("RESUMEBRUT_DB_PATH"):
+    DB_PATH = Path(os.environ["RESUMEBRUT_DB_PATH"])
+elif os.environ.get("VERCEL"):
+    # Vercel serverless filesystem is read-only outside /tmp
+    DB_PATH = Path("/tmp/resumebrut.db")
+else:
+    DB_PATH = DB_DIR / "resumebrut.db"
 
 
 def get_connection():

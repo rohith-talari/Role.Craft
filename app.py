@@ -1,0 +1,631 @@
+import json
+import re
+from flask import Flask, jsonify, make_response, render_template, request
+
+from db import init_db
+from skills_extractor import analyze_resume, parse_skills_list
+from job_fetcher import fetch_jobs_simple, match_jobs_to_user
+from job_finder import find_jobs
+
+from services.ai_client import get_ai_status
+from services.candidate_profile_service import CandidateProfileService
+from services.job_description_service import JDValidationError, JobDescriptionService
+from services.jd_parsing_service import JDParsingService
+from services.skill_matching_service import SkillMatchingService
+from services.skill_gap_analysis_service import SkillGapAnalysisService
+from services.resume_optimization_service import ResumeOptimizationService
+from services.ats_scoring_service import ATSScoringService
+from services.resume_version_service import ResumeVersionService
+from services.resume_export_service import ResumeExportService, safe_filename
+from services.resume_parser_service import ResumeParserService, ResumeParseError
+from services.resume_audit_service import ResumeAuditService
+from services.audit_report_service import AuditReportService
+
+app = Flask(__name__)
+
+# Initialize SQLite tables on startup (idempotent, non-destructive)
+init_db()
+
+# Allowed accent colors from neubrutalism.com palette
+ACCENT_OPTIONS = {
+    "yellow": {"label": "Brutal Yellow", "hex": "#FFD23F", "soft": "#FFF3C4"},
+    "pink": {"label": "Hot Coral", "hex": "#FF6B6B", "soft": "#FFE0E0"},
+    "blue": {"label": "Electric Blue", "hex": "#74B9FF", "soft": "#E3F2FD"},
+    "green": {"label": "Acid Mint", "hex": "#88D498", "soft": "#E8F5E9"},
+    "purple": {"label": "Soft Violet", "hex": "#B8A9FA", "soft": "#F0ECFF"},
+    "orange": {"label": "Tangerine", "hex": "#FFA552", "soft": "#FFF0E0"},
+}
+
+TEMPLATE_OPTIONS = {
+    "neubrutalist": "pdf/neubrutalist.html",
+    "executive": "pdf/executive.html",
+    "minimal": "pdf/minimal.html",
+    "compact": "pdf/compact.html",
+    "technical": "pdf/technical.html",
+    "academic": "pdf/academic.html",
+    "modern": "pdf/modern.html",
+}
+
+
+def _split_bullets(text):
+    if not text:
+        return []
+    return [re.sub(r"^\s*[-•*]\s*", "", ln).strip() for ln in str(text).splitlines() if ln.strip()]
+
+
+def _parse_json_items(raw_json, keys):
+    if not raw_json:
+        return []
+    try:
+        parsed = raw_json if isinstance(raw_json, list) else json.loads(raw_json)
+        if not isinstance(parsed, list):
+            return []
+    except (TypeError, ValueError):
+        return []
+
+    cleaned = []
+    for item in parsed:
+        if not isinstance(item, dict):
+            continue
+        row = {k: str(item.get(k, "")).strip() for k in keys}
+        if any(row.values()):
+            if "highlights" in row:
+                row["bullets"] = _split_bullets(row["highlights"])
+            cleaned.append(row)
+    return cleaned
+
+
+def _build_resume_context(form_dict):
+    """Normalize form/JSON payload into a unified template & export context."""
+    template_key = form_dict.get("template", "neubrutalist")
+    if template_key not in TEMPLATE_OPTIONS:
+        template_key = "neubrutalist"
+
+    accent_key = form_dict.get("accent", "yellow")
+    if accent_key not in ACCENT_OPTIONS:
+        accent_key = "yellow"
+    accent = ACCENT_OPTIONS[accent_key]
+
+    experience_items = _parse_json_items(
+        form_dict.get("experience") if isinstance(form_dict.get("experience"), list) else form_dict.get("experience_json"),
+        ["role", "company", "location", "dates", "highlights"],
+    )
+    if not experience_items and isinstance(form_dict.get("experience"), str) and form_dict.get("experience").strip():
+        experience_items.append({
+            "role": "",
+            "company": "",
+            "location": "",
+            "dates": "",
+            "highlights": form_dict["experience"].strip(),
+            "bullets": _split_bullets(form_dict["experience"]),
+        })
+
+    education_items = _parse_json_items(
+        form_dict.get("education") if isinstance(form_dict.get("education"), list) else form_dict.get("education_json"),
+        ["degree", "school", "dates", "details"],
+    )
+    if not education_items and isinstance(form_dict.get("education"), str) and form_dict.get("education").strip():
+        education_items.append({
+            "degree": form_dict["education"].strip(),
+            "school": "",
+            "dates": "",
+            "details": "",
+        })
+
+    project_items = _parse_json_items(
+        form_dict.get("projects") if isinstance(form_dict.get("projects"), list) else form_dict.get("projects_json"),
+        ["name", "tech", "link", "highlights"],
+    )
+    if not project_items and isinstance(form_dict.get("projects"), str) and form_dict.get("projects").strip():
+        project_items.append({
+            "name": "Projects",
+            "tech": "",
+            "link": "",
+            "highlights": form_dict["projects"].strip(),
+            "bullets": _split_bullets(form_dict["projects"]),
+        })
+
+    skills_list = parse_skills_list(form_dict.get("skills", ""))
+    certifications = _split_bullets(form_dict.get("certifications", ""))
+    languages = parse_skills_list(form_dict.get("languages", ""))
+
+    analysis = analyze_resume(
+        form_dict,
+        experience_items=experience_items,
+        education_items=education_items,
+        project_items=project_items,
+        job_description=form_dict.get("job_description", ""),
+    )
+
+    return {
+        "data": form_dict,
+        "name": str(form_dict.get("name") or "").strip(),
+        "title": str(form_dict.get("title") or "").strip(),
+        "email": str(form_dict.get("email") or "").strip(),
+        "phone": str(form_dict.get("phone") or "").strip(),
+        "location": str(form_dict.get("location") or "").strip(),
+        "linkedin": str(form_dict.get("linkedin") or "").strip(),
+        "portfolio": str(form_dict.get("portfolio") or "").strip(),
+        "summary": str(form_dict.get("summary") or "").strip(),
+        "experience_items": experience_items,
+        "education_items": education_items,
+        "project_items": project_items,
+        "skills_list": skills_list,
+        "skills": ", ".join(skills_list),
+        "certifications": certifications,
+        "languages": languages,
+        "template_key": template_key,
+        "accent_key": accent_key,
+        "accent_hex": accent["hex"],
+        "accent_soft": accent["soft"],
+        "analysis": analysis,
+    }
+
+
+def _resolve_profile(payload):
+    """Use supplied profile payload, falling back to saved SQLite master profile."""
+    if payload and any(
+        payload.get(k) for k in ("name", "skills", "summary", "experience", "experience_json", "projects", "projects_json")
+    ):
+        return CandidateProfileService.normalize_profile(payload)
+    saved = CandidateProfileService.get_master_profile()
+    return saved["profile"] if saved else CandidateProfileService.normalize_profile({})
+
+
+# ============================================================
+# EXISTING HTML ROUTES (UI preserved!)
+# ============================================================
+
+@app.route("/", methods=["GET", "POST"])
+def index():
+    if request.method == "POST":
+        form_dict = request.form.to_dict()
+        ctx = _build_resume_context(form_dict)
+        return render_template(
+            "resume_preview.html",
+            accent_options=ACCENT_OPTIONS,
+            **ctx,
+        )
+
+    return render_template(
+        "resume_form.html",
+        accent_options=ACCENT_OPTIONS,
+        ai_status=get_ai_status(),
+    )
+
+
+@app.route("/generate_pdf", methods=["POST"])
+def generate_pdf():
+    """Render selected template to selectable A4 PDF via wkhtmltopdf."""
+    form_dict = request.form.to_dict()
+    ctx = _build_resume_context(form_dict)
+    rendered = render_template(TEMPLATE_OPTIONS[ctx["template_key"]], **ctx)
+
+    try:
+        pdf_bytes = ResumeExportService.render_pdf(rendered, template_key=ctx["template_key"])
+    except Exception as exc:
+        return (
+            render_template(
+                "resume_preview.html",
+                accent_options=ACCENT_OPTIONS,
+                pdf_error=f"PDF export unavailable ({exc}). Use 'Print / Save PDF' or 'Download DOCX' instead.",
+                **ctx,
+            ),
+            200,
+        )
+
+    response = make_response(pdf_bytes)
+    response.headers["Content-Type"] = "application/pdf"
+    response.headers["Content-Disposition"] = f'attachment; filename="{safe_filename(ctx["name"], "pdf")}"'
+    return response
+
+
+@app.route("/generate_docx", methods=["POST"])
+def generate_docx():
+    """Export an ATS-friendly single-column DOCX resume."""
+    form_dict = request.form.to_dict()
+    ctx = _build_resume_context(form_dict)
+    docx_bytes = ResumeExportService.render_docx(ctx)
+
+    response = make_response(docx_bytes)
+    response.headers["Content-Type"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    response.headers["Content-Disposition"] = f'attachment; filename="{safe_filename(ctx["name"], "docx")}"'
+    return response
+
+
+@app.route("/analyze_and_match", methods=["POST"])
+def analyze_and_match():
+    """Analyze resume, compute skill profile, and return tailored job search tracks."""
+    form_dict = request.form.to_dict()
+    ctx = _build_resume_context(form_dict)
+    analysis = ctx["analysis"]
+    location = ctx["location"] or "India"
+
+    jobs = fetch_jobs_simple(
+        analysis["skills"],
+        location=location,
+        max_results=6,
+        title=ctx["title"],
+    )
+    matched_jobs = match_jobs_to_user(analysis["skills"], jobs)
+
+    return render_template(
+        "job_matches.html",
+        skills=analysis["skills"],
+        categorized_skills=analysis["categorized_skills"],
+        experience=analysis["experience_years"],
+        score=analysis["score"],
+        score_label=analysis["label"],
+        role_suggestions=analysis["role_suggestions"],
+        tips=analysis["tips"],
+        jd_match=analysis["jd_match"],
+        jobs=matched_jobs,
+        location=location,
+        user_data=form_dict,
+    )
+
+
+@app.route("/find_jobs", methods=["POST"])
+def find_jobs_route():
+    """Direct skill job lookup route (XSS-safe)."""
+    form_dict = request.form.to_dict()
+    skills = parse_skills_list(form_dict.get("skills", ""))[:4]
+    location = (form_dict.get("location") or "India").strip()
+    if not skills:
+        skills = [form_dict.get("title", "").strip() or "Software Developer"]
+
+    results = {skill: find_jobs(skill, location=location, max_results=5) for skill in skills}
+    return render_template(
+        "job_results.html",
+        skills=", ".join(skills),
+        location=location,
+        results=results,
+    )
+
+
+# ============================================================
+# INTELLIGENCE API ROUTES
+# ============================================================
+
+@app.route("/api/ai/status", methods=["GET"])
+def api_ai_status():
+    """Return safe, key-free status of configured AI provider."""
+    return jsonify(get_ai_status())
+
+
+@app.route("/api/profile", methods=["GET", "POST"])
+def api_profile():
+    """Single source of truth endpoint for saving/retrieving master candidate profile."""
+    if request.method == "GET":
+        saved = CandidateProfileService.get_master_profile()
+        if not saved:
+            return jsonify({"exists": False, "profile": None})
+        return jsonify({"exists": True, "profile": saved["profile"], "updated_at": saved["updated_at"]})
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    saved = CandidateProfileService.save_master_profile(payload)
+    return jsonify({"saved": True, "profile": saved["profile"], "updated_at": saved["updated_at"]})
+
+
+@app.route("/api/analyze", methods=["POST"])
+def api_analyze():
+    """Real-time JSON analysis endpoint for live ATS score & JD keyword match."""
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    ctx = _build_resume_context(payload)
+    return jsonify(ctx["analysis"])
+
+
+@app.route("/api/jd/analyze", methods=["POST"])
+def api_jd_analyze():
+    """Parse & persist a Job Description, returning structured JSON + match & gap analysis."""
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    raw_jd = payload.get("job_description") or payload.get("jd_text") or ""
+    use_ai = bool(payload.get("use_ai", True))
+    save_jd = bool(payload.get("save", True))
+
+    try:
+        jd_record = JobDescriptionService.analyze_and_save(raw_jd, save=save_jd, use_ai=use_ai)
+    except JDValidationError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    parsed_jd = jd_record["parsed"]
+    profile_data = payload.get("profile") if isinstance(payload.get("profile"), dict) else payload
+    profile = _resolve_profile(profile_data)
+
+    match_report = SkillMatchingService.match(profile, parsed_jd)
+    gap_report = SkillGapAnalysisService.analyze(parsed_jd, match_report, use_ai=use_ai)
+    ats_report = ATSScoringService.evaluate(
+        profile,
+        parsed_jd=parsed_jd,
+        match_report=match_report,
+        template_key=profile.get("template", "executive"),
+        use_ai=False,
+    )
+
+    return jsonify({
+        "jd_id": jd_record["id"],
+        "parsed_jd": parsed_jd,
+        "truncated": jd_record["truncated"],
+        "skill_match": match_report,
+        "skill_gap": gap_report,
+        "ats_report": ats_report,
+        "ai_status": get_ai_status(),
+    })
+
+
+@app.route("/api/optimize", methods=["POST"])
+def api_optimize():
+    """
+    Full JD-aware resume optimization pipeline.
+    Never overwrites master_profile. Returns before/after ATS reports and
+    strictly validated optimized content.
+    """
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    raw_jd = payload.get("job_description") or payload.get("jd_text") or ""
+    use_ai = bool(payload.get("use_ai", True))
+    save_version = bool(payload.get("save_version", False))
+    version_name = (payload.get("version_name") or "").strip()
+
+    try:
+        jd_record = JobDescriptionService.analyze_and_save(raw_jd, save=True, use_ai=use_ai)
+    except JDValidationError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    parsed_jd = jd_record["parsed"]
+    profile_data = payload.get("profile") if isinstance(payload.get("profile"), dict) else payload
+    profile = _resolve_profile(profile_data)
+
+    before_match = SkillMatchingService.match(profile, parsed_jd)
+    before_ats = ATSScoringService.evaluate(
+        profile,
+        parsed_jd=parsed_jd,
+        match_report=before_match,
+        template_key=profile.get("template", "executive"),
+    )
+
+    opt_result = ResumeOptimizationService.optimize(profile, parsed_jd, before_match, use_ai=use_ai)
+    opt_profile = opt_result["optimized_profile"]
+
+    after_match = SkillMatchingService.match(opt_profile, parsed_jd)
+    gap_report = SkillGapAnalysisService.analyze(parsed_jd, after_match, use_ai=use_ai)
+    after_ats = ATSScoringService.evaluate(
+        opt_profile,
+        parsed_jd=parsed_jd,
+        match_report=after_match,
+        template_key=opt_profile.get("template", "executive"),
+        use_ai=use_ai,
+    )
+
+    saved_version = None
+    if save_version:
+        saved_version = ResumeVersionService.create_version(
+            version_name=version_name or parsed_jd.get("job_title") or "Optimized Resume",
+            content=opt_profile,
+            target_job_title=parsed_jd.get("job_title", ""),
+            company=parsed_jd.get("company", ""),
+            jd_id=jd_record["id"],
+            jd_text=raw_jd,
+            template_key=opt_profile.get("template", "executive"),
+            accent_key=opt_profile.get("accent", "yellow"),
+            skill_match=after_match,
+            ats_report=after_ats,
+            optimization_mode=opt_result["mode"],
+        )
+
+    return jsonify({
+        "jd_id": jd_record["id"],
+        "parsed_jd": parsed_jd,
+        "optimized_profile": opt_profile,
+        "optimization_notes": opt_result["optimization_notes"],
+        "optimization_mode": opt_result["mode"],
+        "guardrail_blocks": opt_result["guardrail_blocks"],
+        "skill_match": after_match,
+        "skill_gap": gap_report,
+        "ats_before": before_ats,
+        "ats_after": after_ats,
+        "saved_version": saved_version,
+        "ai_status": get_ai_status(),
+    })
+
+
+@app.route("/api/ats/score", methods=["POST"])
+def api_ats_score():
+    """Standalone weighted 6-dimension ATS compatibility audit."""
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    profile = _resolve_profile(payload.get("profile") if isinstance(payload.get("profile"), dict) else payload)
+    raw_jd = (payload.get("job_description") or "").strip()
+    parsed_jd = JDParsingService.parse(raw_jd, use_ai=False) if len(raw_jd) >= 20 else None
+    match_report = SkillMatchingService.match(profile, parsed_jd) if parsed_jd else None
+    report = ATSScoringService.evaluate(
+        profile,
+        parsed_jd=parsed_jd,
+        match_report=match_report,
+        template_key=profile.get("template", "executive"),
+    )
+    return jsonify(report)
+
+
+@app.route("/api/versions", methods=["GET", "POST"])
+def api_versions():
+    """List or create independent JD-specific resume versions."""
+    if request.method == "GET":
+        return jsonify({"versions": ResumeVersionService.list_versions()})
+
+    payload = request.get_json(silent=True) or {}
+    content = CandidateProfileService.normalize_profile(payload.get("content") or payload)
+    raw_jd = (payload.get("jd_text") or payload.get("job_description") or "").strip()
+    parsed_jd = JDParsingService.parse(raw_jd, use_ai=False) if len(raw_jd) >= 20 else None
+    match_report = SkillMatchingService.match(content, parsed_jd) if parsed_jd else {}
+    ats_report = ATSScoringService.evaluate(
+        content,
+        parsed_jd=parsed_jd,
+        match_report=match_report or None,
+        template_key=content.get("template", "executive"),
+    )
+    version = ResumeVersionService.create_version(
+        version_name=payload.get("version_name") or (parsed_jd.get("job_title") if parsed_jd else "") or content.get("title") or "Tailored Resume",
+        content=content,
+        target_job_title=payload.get("target_job_title") or (parsed_jd.get("job_title") if parsed_jd else "") or content.get("title", ""),
+        company=payload.get("company") or (parsed_jd.get("company") if parsed_jd else ""),
+        jd_text=raw_jd,
+        template_key=content.get("template", "executive"),
+        accent_key=content.get("accent", "yellow"),
+        skill_match=match_report,
+        ats_report=ats_report,
+        optimization_mode=payload.get("optimization_mode", "manual"),
+    )
+    return jsonify({"version": version}), 201
+
+
+@app.route("/api/versions/<int:version_id>", methods=["GET", "PUT", "DELETE"])
+def api_version_detail(version_id):
+    """Retrieve, update, or delete an independent saved resume version."""
+    if request.method == "GET":
+        ver = ResumeVersionService.get_version(version_id)
+        if not ver:
+            return jsonify({"error": "Version not found"}), 404
+        return jsonify({"version": ver})
+
+    if request.method == "PUT":
+        payload = request.get_json(silent=True) or {}
+        content = CandidateProfileService.normalize_profile(payload["content"]) if isinstance(payload.get("content"), dict) else None
+        ver = ResumeVersionService.update_version(
+            version_id,
+            content=content,
+            version_name=payload.get("version_name"),
+        )
+        if not ver:
+            return jsonify({"error": "Version not found"}), 404
+        return jsonify({"version": ver})
+
+    deleted = ResumeVersionService.delete_version(version_id)
+    if not deleted:
+        return jsonify({"error": "Version not found"}), 404
+    return jsonify({"deleted": True, "id": version_id})
+
+
+# ============================================================
+# RESUME AUDIT & ATS INTELLIGENCE MODULE
+# ============================================================
+
+@app.route("/resume-audit", methods=["GET"])
+def resume_audit_page():
+    """Dedicated Resume Audit & ATS Intelligence page using existing design system."""
+    return render_template(
+        "resume_audit.html",
+        ai_status=get_ai_status(),
+        saved_versions=ResumeVersionService.list_versions(limit=30),
+        saved_jds=JobDescriptionService.list_recent(limit=30),
+        has_master=CandidateProfileService.get_master_profile() is not None,
+    )
+
+
+@app.route("/api/audit/jds", methods=["GET"])
+def api_audit_jds():
+    """Return previously analyzed job descriptions for quick selection."""
+    return jsonify({"jds": JobDescriptionService.list_recent(limit=30)})
+
+
+@app.route("/api/audit/analyze", methods=["POST"])
+def api_audit_analyze():
+    """
+    Analyze an uploaded PDF/DOCX resume or a saved resume version/master profile
+    against a pasted or saved Job Description.
+    """
+    if request.files and "resume_file" in request.files and request.files["resume_file"].filename:
+        f = request.files["resume_file"]
+        file_bytes = f.read()
+        jd_text = request.form.get("job_description", "")
+        jd_id_raw = request.form.get("jd_id", "").strip()
+        jd_id = int(jd_id_raw) if jd_id_raw.isdigit() else None
+        use_ai = request.form.get("use_ai", "true").lower() != "false"
+        try:
+            parsed_resume = ResumeParserService.parse_upload(file_bytes, f.filename)
+        except ResumeParseError as exc:
+            return jsonify({"error": str(exc)}), 400
+        resume_label = f.filename
+        resume_source = "upload"
+        resume_version_id = None
+    else:
+        payload = request.get_json(silent=True) or request.form.to_dict()
+        jd_text = payload.get("job_description", "")
+        jd_id_raw = str(payload.get("jd_id") or "").strip()
+        jd_id = int(jd_id_raw) if jd_id_raw.isdigit() else None
+        use_ai = bool(payload.get("use_ai", True))
+        ver_id_raw = str(payload.get("resume_version_id") or "").strip()
+        ver_id = int(ver_id_raw) if ver_id_raw.isdigit() else None
+
+        if ver_id:
+            ver = ResumeVersionService.get_version(ver_id)
+            if not ver:
+                return jsonify({"error": "Selected resume version not found."}), 404
+            parsed_resume = ResumeParserService.parse_structured(ver["content"], label=ver["version_name"])
+            resume_label = ver["version_name"]
+            resume_source = "saved_version"
+            resume_version_id = ver["id"]
+        elif payload.get("use_master"):
+            saved = CandidateProfileService.get_master_profile()
+            if not saved:
+                return jsonify({"error": "No master profile saved yet. Save one in Builder first or upload a PDF/DOCX."}), 400
+            parsed_resume = ResumeParserService.parse_structured(saved["profile"], label="Master Profile")
+            resume_label = "Master Profile"
+            resume_source = "master_profile"
+            resume_version_id = None
+        else:
+            return jsonify({"error": "Upload a PDF/DOCX resume or select a saved resume to audit."}), 400
+
+    report = ResumeAuditService.run_audit(
+        parsed_resume=parsed_resume,
+        resume_label=resume_label,
+        resume_source=resume_source,
+        jd_text=jd_text,
+        jd_id=jd_id,
+        resume_version_id=resume_version_id,
+        use_ai=use_ai,
+    )
+    return jsonify({"report": report, "ai_status": get_ai_status()})
+
+
+@app.route("/api/audit/optimize", methods=["POST"])
+def api_audit_optimize():
+    """Apply selected audit recommendations, create new version, and re-audit."""
+    payload = request.get_json(silent=True) or {}
+    report_id = payload.get("report_id")
+    if not report_id:
+        return jsonify({"error": "report_id is required."}), 400
+    selected_ids = payload.get("selected_recommendations") or []
+    use_ai = bool(payload.get("use_ai", True))
+    try:
+        result = ResumeAuditService.optimize_from_report(
+            int(report_id),
+            selected_rec_ids=selected_ids,
+            use_ai=use_ai,
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 404
+    return jsonify(result)
+
+
+@app.route("/api/audit/reports", methods=["GET"])
+def api_audit_reports():
+    """List saved Resume Audit reports."""
+    return jsonify({"reports": AuditReportService.list_reports(limit=30)})
+
+
+@app.route("/api/audit/reports/<int:report_id>", methods=["GET", "DELETE"])
+def api_audit_report_detail(report_id):
+    """Retrieve or delete a saved Resume Audit report."""
+    if request.method == "DELETE":
+        ok = AuditReportService.delete_report(report_id)
+        if not ok:
+            return jsonify({"error": "Audit report not found."}), 404
+        return jsonify({"deleted": True, "id": report_id})
+
+    rep = AuditReportService.get_report(report_id)
+    if not rep:
+        return jsonify({"error": "Audit report not found."}), 404
+    return jsonify({"report": rep})
+
+
+if __name__ == "__main__":
+    app.run(debug=True, port=5000)

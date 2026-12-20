@@ -1,0 +1,1097 @@
+/* Rolecraft Interactive Builder: Live Preview, Draft Auto-Save, ATS Audit & Accessible Validation */
+(function () {
+  'use strict';
+
+  var form = document.getElementById('resume-form');
+  if (!form) return;
+
+  var STORAGE_KEY = 'resumebrut_draft_v2';
+
+  var ACCENT_HEX = {
+    yellow: '#FFD23F',
+    pink: '#FF6B6B',
+    blue: '#74B9FF',
+    green: '#88D498',
+    purple: '#B8A9FA',
+    orange: '#FFA552'
+  };
+
+  var SAMPLE_DATA = {
+    template: 'neubrutalist',
+    accent: 'yellow',
+    name: 'Rohith',
+    title: 'Student Software Engineer (AIML)',
+    email: 'rohith@example.com',
+    phone: '+91 9440156027',
+    location: 'Hyderabad, Telangana',
+    linkedin: 'linkedin.com/in/rohith',
+    portfolio: 'github.com/rohith',
+    summary: 'Student Software Engineer pursuing B.Tech in Computer Science Engineering (AIML) with strong skills in Python, C++, Java (Basics), and foundational machine learning. Experienced in developing scalable academic projects with a strong understanding of algorithms, analytics, and cloud fundamentals, and the ability to convert requirements into technical solutions.',
+    skills: [
+      'Python', 'C++', 'Java (Basics)', 'MATLAB (Basics)',
+      'DSA', 'Algorithm Design', 'OS Concepts', 'CPU Scheduling',
+      'ML Basics', 'Data Preprocessing', 'Model Evaluation',
+      'Google Colab', 'MS Office',
+      'Problem-Solving', 'Communication', 'Fast Learning', 'Analytical Thinking'
+    ],
+    certifications: 'Foundations of Computer Science (Coursera)\nIntroduction to Programming with MATLAB (Coursera)\nMicrosoft Explore Series (Microsoft): AI for All, AI Basics, Generative AI, Responsible AI\nMicrosoft 365 Copilot (Microsoft): Get Started with Copilot Chat, Work Smarter with Copilot Chat, Write Effective Prompts',
+    languages: 'English (Fluent), Hindi (Native)',
+    job_description: 'Seeking a Software Engineer Intern / Junior AI-ML Developer with skills in Python, C++, DSA, Machine Learning, Data Preprocessing, Model Evaluation, SQL, and Git.',
+    experience: [
+      {
+        role: 'Python & Data Automation Intern',
+        company: 'BrightPath Systems',
+        location: 'Hyderabad, Telangana',
+        dates: 'May 2025 - Jul 2025',
+        highlights: 'Developed Python scripts to parse, clean, and structure daily operational datasets in CSV and JSON formats.\nAutomated recurring validation checks and summary reports, reducing manual data review time.'
+      },
+      {
+        role: 'Student Technical Coordinator',
+        company: 'AI & Coding Club, SRMIST',
+        location: 'Tiruchirappalli, Tamil Nadu',
+        dates: 'Aug 2024 - Present',
+        highlights: 'Coordinated hands-on peer workshops on Python basics, DSA problem-solving, and introductory machine learning notebooks in Google Colab.\nReviewed starter code submissions and helped fellow students debug algorithmic logic.'
+      }
+    ],
+    education: [
+      {
+        degree: 'B.Tech in Computer Science Engineering (Specialization in Artificial Intelligence and Machine Learning)',
+        school: 'SRM Institute of Science and Technology, Tiruchirappalli, Tamil Nadu, India',
+        dates: '2024 - Present',
+        details: 'Relevant Coursework: Data Structures & Algorithms, Operating Systems, Machine Learning Basics'
+      }
+    ],
+    projects: [
+      {
+        name: 'Smart Study Notes Classifier',
+        tech: 'Python, Google Colab, Scikit-learn',
+        link: 'github.com/rohith/notes-classifier',
+        highlights: 'Built a text preprocessing and classification notebook that organizes lecture notes by topic using foundational ML techniques.\nEvaluated model precision and recall across sample student document sets.'
+      },
+      {
+        name: 'CPU Scheduling Simulator',
+        tech: 'C++, Python, Algorithm Design',
+        link: 'github.com/rohith/cpu-scheduler-sim',
+        highlights: 'Implemented FCFS, SJF, Priority, and Round Robin scheduling algorithms to compare average waiting and turnaround times.\nGenerated clean tabular summaries for OS coursework demonstrations.'
+      }
+    ]
+  };
+
+  /* --- DOM Helpers (strictly safe textContent creation) --- */
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function splitBullets(text) {
+    if (!text) return [];
+    return String(text)
+      .split(/\r?\n/)
+      .map(function (l) { return l.replace(/^\s*[-•*]\s*/, '').trim(); })
+      .filter(Boolean);
+  }
+
+  /* --- Skill Chips State --- */
+  var skills = [];
+  var skillInput = document.getElementById('skill-input');
+  var skillTagsWrap = document.getElementById('skill-tags');
+  var skillsHidden = document.getElementById('skills_hidden');
+  var skillsCountBadge = document.getElementById('skills-count-badge');
+
+  function syncSkillsField() {
+    skillsHidden.value = skills.join(', ');
+    skillsCountBadge.textContent = skills.length + (skills.length === 1 ? ' skill' : ' skills');
+    skillTagsWrap.replaceChildren();
+    skills.forEach(function (skill, idx) {
+      var chip = el('span', 'skill-chip');
+      chip.append(document.createTextNode(skill + ' '));
+      var btn = el('button', '', '\u00D7');
+      btn.type = 'button';
+      btn.setAttribute('aria-label', 'Remove ' + skill);
+      btn.addEventListener('click', function () {
+        skills.splice(idx, 1);
+        syncSkillsField();
+        scheduleUpdate();
+      });
+      chip.append(btn);
+      skillTagsWrap.append(chip);
+    });
+  }
+
+  function addSkillsFromString(raw) {
+    if (!raw) return false;
+    var added = false;
+    raw.split(/[,;\n]+/).forEach(function (part) {
+      var s = part.trim();
+      if (!s) return;
+      var exists = skills.some(function (k) { return k.toLowerCase() === s.toLowerCase(); });
+      if (!exists) {
+        skills.push(s);
+        added = true;
+      }
+    });
+    if (added) {
+      syncSkillsField();
+      scheduleUpdate();
+    }
+    return added;
+  }
+
+  document.getElementById('btn-add-skill').addEventListener('click', function () {
+    if (addSkillsFromString(skillInput.value)) {
+      skillInput.value = '';
+    }
+    skillInput.focus();
+  });
+
+  skillInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      if (addSkillsFromString(skillInput.value)) {
+        skillInput.value = '';
+      }
+    }
+  });
+
+  document.querySelectorAll('[data-add-skill]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var sk = btn.getAttribute('data-add-skill');
+      if (addSkillsFromString(sk) && window.showToast) {
+        window.showToast('Added ' + sk, 'success');
+      }
+    });
+  });
+
+  /* --- Dynamic Repeatable Entries --- */
+  var expList = document.getElementById('experience-list');
+  var eduList = document.getElementById('education-list');
+  var projList = document.getElementById('project-list');
+
+  function createField(labelText, inputTag, placeholder, value, rows) {
+    var wrap = el('div', 'field');
+    var label = el('label', 'nb-label', labelText);
+    var ctrl = document.createElement(inputTag);
+    ctrl.className = inputTag === 'textarea' ? 'nb-textarea' : 'nb-input';
+    if (inputTag === 'input') ctrl.type = 'text';
+    if (inputTag === 'textarea') ctrl.rows = rows || 3;
+    ctrl.placeholder = placeholder || '';
+    ctrl.value = value || '';
+    var id = 'dyn_' + Math.random().toString(36).slice(2, 9);
+    ctrl.id = id;
+    label.htmlFor = id;
+    ctrl.addEventListener('input', scheduleUpdate);
+    wrap.append(label, ctrl);
+    return { wrap: wrap, ctrl: ctrl };
+  }
+
+  function addEntryCard(container, labelText, fieldsConfig, values) {
+    var card = el('div', 'entry-card');
+    var top = el('div', 'entry-card-top');
+    top.append(el('span', 'entry-card-label', labelText));
+
+    var removeBtn = el('button', 'btn btn-xs btn-pink', 'Remove');
+    removeBtn.type = 'button';
+    removeBtn.addEventListener('click', function () {
+      card.remove();
+      scheduleUpdate();
+    });
+    top.append(removeBtn);
+    card.append(top);
+
+    var grid = el('div', 'field-grid-2');
+    var refs = {};
+    fieldsConfig.forEach(function (cfg) {
+      var f = createField(cfg.label, cfg.tag || 'input', cfg.placeholder, (values && values[cfg.key]) || '', cfg.rows);
+      f.ctrl.dataset.field = cfg.key;
+      refs[cfg.key] = f.ctrl;
+      if (cfg.full) {
+        card.append(f.wrap);
+      } else {
+        grid.append(f.wrap);
+      }
+    });
+    if (grid.children.length > 0) {
+      card.insertBefore(grid, card.children[1] || null);
+    }
+    container.append(card);
+    return card;
+  }
+
+  function addExperience(val) {
+    addEntryCard(expList, 'Experience Role', [
+      { key: 'role', label: 'Role / Title', placeholder: 'Software Engineer' },
+      { key: 'company', label: 'Company', placeholder: 'NovaStack Technologies' },
+      { key: 'location', label: 'Location', placeholder: 'Bengaluru / Remote' },
+      { key: 'dates', label: 'Dates', placeholder: '2023 - Present' },
+      { key: 'highlights', label: 'Key Achievements (one per line)', tag: 'textarea', rows: 3, full: true, placeholder: 'Built REST APIs serving 50k users and cut latency by 40%.' }
+    ], val);
+  }
+
+  function addEducation(val) {
+    addEntryCard(eduList, 'Education', [
+      { key: 'degree', label: 'Degree / Program', placeholder: 'B.Tech Computer Science' },
+      { key: 'school', label: 'Institution', placeholder: 'SRM INSTITUTE OF SCIENCE AND TECHNOLOGY' },
+      { key: 'dates', label: 'Years', placeholder: '2018 - 2022' },
+      { key: 'details', label: 'GPA / Honors / Activities', placeholder: 'CGPA: 8.8/10' }
+    ], val);
+  }
+
+  function addProject(val) {
+    addEntryCard(projList, 'Project', [
+      { key: 'name', label: 'Project Name', placeholder: 'Rolecraft Studio' },
+      { key: 'tech', label: 'Tech Stack', placeholder: 'Python, Flask, React' },
+      { key: 'link', label: 'Repo / Live Link', placeholder: 'github.com/you/project', full: true },
+      { key: 'highlights', label: 'What You Built & Impact (one per line)', tag: 'textarea', rows: 2, full: true, placeholder: 'Launched open-source tool used by 1,200+ users.' }
+    ], val);
+  }
+
+  document.getElementById('add-experience').addEventListener('click', function () {
+    addExperience();
+    scheduleUpdate();
+  });
+  document.getElementById('add-education').addEventListener('click', function () {
+    addEducation();
+    scheduleUpdate();
+  });
+  document.getElementById('add-project').addEventListener('click', function () {
+    addProject();
+    scheduleUpdate();
+  });
+
+  function readEntries(container, keys) {
+    return Array.prototype.map.call(container.querySelectorAll('.entry-card'), function (card) {
+      var obj = {};
+      keys.forEach(function (k) {
+        var input = card.querySelector('[data-field="' + k + '"]');
+        obj[k] = input ? input.value.trim() : '';
+      });
+      return obj;
+    }).filter(function (obj) {
+      return keys.some(function (k) { return Boolean(obj[k]); });
+    });
+  }
+
+  function collectState() {
+    var templateEl = form.querySelector('input[name="template"]:checked');
+    var accentEl = form.querySelector('input[name="accent"]:checked');
+    var exp = readEntries(expList, ['role', 'company', 'location', 'dates', 'highlights']);
+    var edu = readEntries(eduList, ['degree', 'school', 'dates', 'details']);
+    var proj = readEntries(projList, ['name', 'tech', 'link', 'highlights']);
+
+    return {
+      template: templateEl ? templateEl.value : 'neubrutalist',
+      accent: accentEl ? accentEl.value : 'yellow',
+      name: document.getElementById('name').value.trim(),
+      title: document.getElementById('title').value.trim(),
+      email: document.getElementById('email').value.trim(),
+      phone: document.getElementById('phone').value.trim(),
+      location: document.getElementById('location').value.trim(),
+      linkedin: document.getElementById('linkedin').value.trim(),
+      portfolio: document.getElementById('portfolio').value.trim(),
+      summary: document.getElementById('summary').value.trim(),
+      certifications: document.getElementById('certifications').value.trim(),
+      languages: document.getElementById('languages').value.trim(),
+      job_description: document.getElementById('job_description').value.trim(),
+      skills: skills.slice(),
+      experience: exp,
+      education: edu,
+      projects: proj
+    };
+  }
+
+  function syncHiddenInputs(state) {
+    document.getElementById('experience_json').value = JSON.stringify(state.experience);
+    document.getElementById('education_json').value = JSON.stringify(state.education);
+    document.getElementById('projects_json').value = JSON.stringify(state.projects);
+    document.getElementById('experience_fallback').value = state.experience
+      .map(function (e) { return [e.role, e.company, e.dates, e.highlights].filter(Boolean).join(' - '); })
+      .join('\n');
+    document.getElementById('education_fallback').value = state.education
+      .map(function (e) { return [e.degree, e.school, e.dates, e.details].filter(Boolean).join(' - '); })
+      .join('\n');
+    document.getElementById('projects_fallback').value = state.projects
+      .map(function (p) { return [p.name, p.tech, p.highlights].filter(Boolean).join(' - '); })
+      .join('\n');
+    skillsHidden.value = state.skills.join(', ');
+  }
+
+  /* --- Render Instant Live A4 Preview (100% XSS-safe) --- */
+  var previewRoot = document.getElementById('live-preview');
+
+  function renderItemBlock(title, dates, subtitle, bulletsOrText) {
+    var item = el('div', 'rp-item');
+    var head = el('div', 'rp-item-head');
+    head.append(el('span', '', title || ''), el('span', 'rp-item-dates', dates || ''));
+    item.append(head);
+    if (subtitle) item.append(el('div', 'rp-item-sub', subtitle));
+    var bullets = splitBullets(bulletsOrText);
+    if (bullets.length > 0) {
+      var ul = el('ul', 'rp-bullets');
+      bullets.forEach(function (b) { ul.append(el('li', '', b)); });
+      item.append(ul);
+    }
+    return item;
+  }
+
+  function renderPreview(state) {
+    var hex = ACCENT_HEX[state.accent] || ACCENT_HEX.yellow;
+    document.documentElement.style.setProperty('--accent', hex);
+    previewRoot.style.setProperty('--accent', hex);
+    previewRoot.className = 'resume-paper rp-' + state.template;
+    previewRoot.replaceChildren();
+
+    var contactParts = [state.email, state.phone, state.location, state.linkedin, state.portfolio].filter(Boolean);
+    var langs = state.languages ? state.languages.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [];
+    var certs = splitBullets(state.certifications);
+
+    if (state.template === 'modern') {
+      var side = el('div', 'rp-side');
+      side.append(el('div', 'rp-name', state.name || 'Your Name'));
+      if (state.title) side.append(el('div', 'rp-role', state.title));
+
+      var cSec = el('div', 'rp-side-sec');
+      cSec.append(el('div', 'rp-side-title', 'Contact'));
+      (contactParts.length ? contactParts : ['you@example.com']).forEach(function (p) {
+        cSec.append(el('div', 'rp-contact-item', p));
+      });
+      side.append(cSec);
+
+      if (state.skills.length) {
+        var sSec = el('div', 'rp-side-sec');
+        sSec.append(el('div', 'rp-side-title', 'Skills'));
+        state.skills.forEach(function (sk) { sSec.append(el('span', 'rp-skill', sk)); });
+        side.append(sSec);
+      }
+      if (langs.length) {
+        var lSec = el('div', 'rp-side-sec');
+        lSec.append(el('div', 'rp-side-title', 'Languages'));
+        lSec.append(el('div', 'rp-contact-item', langs.join(', ')));
+        side.append(lSec);
+      }
+      if (certs.length) {
+        var certSec = el('div', 'rp-side-sec');
+        certSec.append(el('div', 'rp-side-title', 'Certifications'));
+        certs.forEach(function (c) { certSec.append(el('div', 'rp-contact-item', '\u2022 ' + c)); });
+        side.append(certSec);
+      }
+
+      var main = el('div', 'rp-main');
+      if (state.summary) {
+        var pSec = el('div', 'rp-section');
+        pSec.append(el('div', 'rp-sec-title', 'Profile'), el('div', '', state.summary));
+        main.append(pSec);
+      }
+      if (state.experience.length) {
+        var eSec = el('div', 'rp-section');
+        eSec.append(el('div', 'rp-sec-title', 'Experience'));
+        state.experience.forEach(function (e) {
+          var sub = [e.company, e.location].filter(Boolean).join(' \u2022 ');
+          eSec.append(renderItemBlock(e.role || e.company, e.dates, sub, e.highlights));
+        });
+        main.append(eSec);
+      }
+      if (state.projects.length) {
+        var prSec = el('div', 'rp-section');
+        prSec.append(el('div', 'rp-sec-title', 'Projects'));
+        state.projects.forEach(function (p) {
+          prSec.append(renderItemBlock(p.name, p.link, p.tech ? 'Stack: ' + p.tech : '', p.highlights));
+        });
+        main.append(prSec);
+      }
+      if (state.education.length) {
+        var edSec = el('div', 'rp-section');
+        edSec.append(el('div', 'rp-sec-title', 'Education'));
+        state.education.forEach(function (ed) {
+          var subEd = [ed.school, ed.details].filter(Boolean).join(' \u2014 ');
+          edSec.append(renderItemBlock(ed.degree, ed.dates, subEd, ''));
+        });
+        main.append(edSec);
+      }
+      if (!main.children.length) {
+        main.append(el('p', 'rp-empty', 'Start filling the form on the left to see your live resume build here.'));
+      }
+      previewRoot.append(side, main);
+      return;
+    }
+
+    // Neubrutalist & single-column ATS templates share header + body structure
+    var header = el('div', 'rp-header');
+    header.append(el('div', 'rp-name', state.name || 'Your Name'));
+    if (state.title) header.append(el('div', 'rp-role', state.title));
+    var contact = el('div', 'rp-contact');
+    if (state.template === 'neubrutalist') {
+      (contactParts.length ? contactParts : ['you@example.com']).forEach(function (c) {
+        contact.append(el('span', '', c));
+      });
+    } else {
+      var sep = (state.template === 'minimal' || state.template === 'academic') ? '  \u2022  ' : '  |  ';
+      contact.textContent = contactParts.join(sep) || ('you@example.com' + sep + '+91 98765 43210');
+    }
+    header.append(contact);
+
+    var sectionBuilders = {
+      summary: function () {
+        if (!state.summary) return null;
+        var s = el('div', 'rp-section');
+        s.append(el('div', 'rp-sec-title', state.template === 'executive' ? 'Professional Summary' : (state.template === 'academic' ? 'Objective & Summary' : 'Profile')), el('div', '', state.summary));
+        return s;
+      },
+      skills: function () {
+        if (!state.skills.length) return null;
+        var s = el('div', 'rp-section');
+        s.append(el('div', 'rp-sec-title', state.template === 'technical' ? 'Technical Skills' : (state.template === 'executive' ? 'Core Skills' : 'Skills')));
+        var w = el('div');
+        state.skills.forEach(function (sk) { w.append(el('span', 'rp-skill', sk)); });
+        s.append(w);
+        return s;
+      },
+      experience: function () {
+        if (!state.experience.length) return null;
+        var s = el('div', 'rp-section');
+        s.append(el('div', 'rp-sec-title', 'Experience'));
+        state.experience.forEach(function (e) {
+          var sub = [e.company, e.location].filter(Boolean).join(' \u2022 ');
+          s.append(renderItemBlock(e.role || e.company, e.dates, sub, e.highlights));
+        });
+        return s;
+      },
+      projects: function () {
+        if (!state.projects.length) return null;
+        var s = el('div', 'rp-section');
+        s.append(el('div', 'rp-sec-title', state.template === 'academic' ? 'Selected Projects' : 'Projects'));
+        state.projects.forEach(function (p) {
+          s.append(renderItemBlock(p.name, p.link, p.tech ? 'Stack: ' + p.tech : '', p.highlights));
+        });
+        return s;
+      },
+      education: function () {
+        if (!state.education.length) return null;
+        var s = el('div', 'rp-section');
+        s.append(el('div', 'rp-sec-title', 'Education'));
+        state.education.forEach(function (ed) {
+          var subEdu = [ed.school, ed.details].filter(Boolean).join(' \u2014 ');
+          s.append(renderItemBlock(ed.degree, ed.dates, subEdu, ''));
+        });
+        return s;
+      },
+      certifications: function () {
+        if (!certs.length) return null;
+        var s = el('div', 'rp-section');
+        s.append(el('div', 'rp-sec-title', state.template === 'academic' ? 'Certifications & Honors' : 'Certifications'));
+        var cul = el('ul', 'rp-bullets');
+        certs.forEach(function (c) { cul.append(el('li', '', c)); });
+        s.append(cul);
+        return s;
+      },
+      languages: function () {
+        if (!langs.length) return null;
+        var s = el('div', 'rp-section');
+        s.append(el('div', 'rp-sec-title', 'Languages'), el('div', '', langs.join(', ')));
+        return s;
+      }
+    };
+
+    var orderMap = {
+      technical: ['summary', 'skills', 'experience', 'projects', 'education', 'certifications', 'languages'],
+      compact: ['summary', 'skills', 'experience', 'projects', 'education', 'certifications', 'languages'],
+      academic: ['summary', 'education', 'experience', 'projects', 'skills', 'certifications', 'languages'],
+      executive: ['summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'languages'],
+      minimal: ['summary', 'experience', 'projects', 'skills', 'education', 'certifications', 'languages'],
+      neubrutalist: ['summary', 'experience', 'projects', 'skills', 'education', 'certifications', 'languages']
+    };
+    var order = orderMap[state.template] || orderMap.neubrutalist;
+
+    var body = el('div', 'rp-body');
+    order.forEach(function (secKey) {
+      var node = sectionBuilders[secKey]();
+      if (node) body.append(node);
+    });
+    if (!body.children.length) {
+      body.append(el('p', 'rp-empty', 'Start filling the form or click "Load Sample" to preview your resume live.'));
+    }
+    previewRoot.append(header, body);
+  }
+
+  /* --- Live ATS Effectiveness Audit (/api/analyze) --- */
+  var analyzeTimer = null;
+  function runAnalysis(state) {
+    var payload = {
+      name: state.name,
+      title: state.title,
+      email: state.email,
+      phone: state.phone,
+      location: state.location,
+      linkedin: state.linkedin,
+      portfolio: state.portfolio,
+      summary: state.summary,
+      skills: state.skills.join(', '),
+      experience_json: JSON.stringify(state.experience),
+      education_json: JSON.stringify(state.education),
+      projects_json: JSON.stringify(state.projects),
+      job_description: state.job_description
+    };
+
+    fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (res) {
+        if (!res) return;
+        renderAnalysis(res);
+      })
+      .catch(function () {});
+  }
+
+  function renderAnalysis(res) {
+    var score = res.score || 0;
+    var tier = score >= 80 ? 'is-strong' : (score >= 55 ? 'is-mid' : 'is-low');
+
+    var box = document.getElementById('score-box');
+    box.className = 'score-box ' + tier;
+    document.getElementById('score-num').textContent = String(score);
+    document.getElementById('score-label').textContent = res.label || 'Draft';
+
+    var fill = document.getElementById('score-bar-fill');
+    fill.className = 'score-bar-fill ' + tier;
+    fill.style.width = score + '%';
+    document.getElementById('score-bar-role').setAttribute('aria-valuenow', String(score));
+
+    document.getElementById('score-stats').textContent =
+      (res.skills ? res.skills.length : 0) + ' skills \u2022 ' +
+      (res.metrics_count || 0) + ' metrics \u2022 ' +
+      (res.experience_years || 0) + ' yrs exp';
+
+    // Tips (prioritize actionable missing items first, then up to 2 green wins)
+    var tipsEl = document.getElementById('score-tips');
+    tipsEl.replaceChildren();
+    var allTips = res.tips || [];
+    var missingTips = allTips.filter(function (t) { return !t.ok; }).slice(0, 3);
+    var okTips = allTips.filter(function (t) { return t.ok; }).slice(0, 2);
+    missingTips.concat(okTips).forEach(function (t) {
+      var li = el('li', t.ok ? 'tip-ok' : '');
+      li.append(el('span', '', t.ok ? '\u2713' : '!'), el('span', '', t.text));
+      tipsEl.append(li);
+    });
+
+    // Render 6-dimension weighted ATS breakdown
+    var breakdownEl = document.getElementById('ats-breakdown-list');
+    if (breakdownEl && res.ats_report && Array.isArray(res.ats_report.breakdown)) {
+      breakdownEl.replaceChildren();
+      res.ats_report.breakdown.forEach(function (dim) {
+        var pct = dim.max ? Math.round((dim.score / dim.max) * 100) : 0;
+        var row = el('div', 'ats-dim-row');
+        var top = el('div', 'flex flex-between items-center');
+        top.append(el('strong', '', dim.label), el('span', 'font-mono', dim.score + '/' + dim.max));
+        var track = el('div', 'ats-dim-track');
+        var bar = el('div', 'ats-dim-fill' + (pct >= 75 ? ' is-strong' : (pct < 45 ? ' is-low' : '')));
+        bar.style.width = pct + '%';
+        track.append(bar);
+        row.append(top, track, el('div', 'hint', dim.explanation));
+        breakdownEl.append(row);
+      });
+    }
+
+    // Optional JD Match
+    var jdBox = document.getElementById('jd-match-box');
+    if (res.jd_match && res.jd_match.total > 0) {
+      jdBox.hidden = false;
+      var pctEl = document.getElementById('jd-match-pct');
+      pctEl.textContent = res.jd_match.percentage + '% (' + res.jd_match.matched.length + '/' + res.jd_match.total + ')';
+      pctEl.className = 'badge ' + (res.jd_match.percentage >= 70 ? 'badge-green' : (res.jd_match.percentage >= 40 ? 'badge-yellow' : 'badge-pink'));
+
+      var mWrap = document.getElementById('jd-matched-wrap');
+      mWrap.replaceChildren();
+      if (res.jd_match.matched.length) {
+        mWrap.append(el('div', 'text-xs font-mono text-muted', 'MATCHED:'));
+        var mg = el('div', 'jd-kw-group');
+        res.jd_match.matched.forEach(function (kw) {
+          mg.append(el('span', 'kw-chip kw-match', '\u2713 ' + kw));
+        });
+        mWrap.append(mg);
+      }
+
+      var missWrap = document.getElementById('jd-missing-wrap');
+      missWrap.replaceChildren();
+      if (res.jd_match.missing.length) {
+        missWrap.append(el('div', 'text-xs font-mono text-muted', 'MISSING (click to add):'));
+        var missGroup = el('div', 'jd-kw-group');
+        res.jd_match.missing.forEach(function (kw) {
+          var btn = el('button', 'kw-chip kw-miss', '+ ' + kw);
+          btn.type = 'button';
+          btn.addEventListener('click', function () {
+            addSkillsFromString(kw);
+            if (window.showToast) window.showToast('Added "' + kw + '" to your skills', 'success');
+          });
+          missGroup.append(btn);
+        });
+        missWrap.append(missGroup);
+      }
+    } else {
+      jdBox.hidden = true;
+    }
+  }
+
+  /* --- Draft Persistence & Summary Word Counter --- */
+  function saveDraft(state) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      var ds = document.getElementById('draft-status');
+      if (ds) ds.textContent = 'Draft Saved';
+    } catch (e) {}
+  }
+
+  function applyState(data) {
+    var tmplRadio = form.querySelector('input[name="template"][value="' + (data.template || 'neubrutalist') + '"]');
+    if (tmplRadio) tmplRadio.checked = true;
+    var accRadio = form.querySelector('input[name="accent"][value="' + (data.accent || 'yellow') + '"]');
+    if (accRadio) accRadio.checked = true;
+
+    ['name', 'title', 'email', 'phone', 'location', 'linkedin', 'portfolio', 'summary', 'certifications', 'languages', 'job_description'].forEach(function (id) {
+      var input = document.getElementById(id);
+      if (input && typeof data[id] === 'string') input.value = data[id];
+    });
+
+    skills = Array.isArray(data.skills) ? data.skills.slice() : [];
+    syncSkillsField();
+
+    expList.replaceChildren();
+    (Array.isArray(data.experience) && data.experience.length ? data.experience : [{}]).forEach(function (e) { addExperience(e); });
+    eduList.replaceChildren();
+    (Array.isArray(data.education) && data.education.length ? data.education : [{}]).forEach(function (e) { addEducation(e); });
+    projList.replaceChildren();
+    (Array.isArray(data.projects) && data.projects.length ? data.projects : [{}]).forEach(function (p) { addProject(p); });
+  }
+
+  function updateAll() {
+    var state = collectState();
+    var wc = state.summary ? state.summary.split(/\s+/).filter(Boolean).length : 0;
+    document.getElementById('summary-word-count').textContent = wc + (wc === 1 ? ' word' : ' words');
+    syncHiddenInputs(state);
+    renderPreview(state);
+    saveDraft(state);
+
+    clearTimeout(analyzeTimer);
+    analyzeTimer = setTimeout(function () {
+      runAnalysis(state);
+    }, 220);
+  }
+
+  var updateFrame = null;
+  function scheduleUpdate() {
+    if (updateFrame) return;
+    updateFrame = window.requestAnimationFrame(function () {
+      updateFrame = null;
+      updateAll();
+    });
+  }
+
+  form.addEventListener('input', scheduleUpdate);
+  form.addEventListener('change', scheduleUpdate);
+
+  /* --- Sync Hidden Fields & Validate Before Submit --- */
+  var announcer = el('div', 'visually-hidden');
+  announcer.setAttribute('aria-live', 'polite');
+  document.body.append(announcer);
+
+  function linkError(control, errorId, shown) {
+    if (!errorId) return;
+    var ids = (control.getAttribute('aria-describedby') || '')
+      .split(/\s+/)
+      .filter(function (id) { return id && id !== errorId; });
+    if (shown) ids.push(errorId);
+    if (ids.length) control.setAttribute('aria-describedby', ids.join(' '));
+    else control.removeAttribute('aria-describedby');
+  }
+
+  var flagged = new WeakSet();
+  function syncAria(control) {
+    if (!control || !control.matches || !control.matches('input, select, textarea')) return;
+    var isInvalid = !control.validity.valid && (flagged.has(control) || control.matches(':user-invalid'));
+    var errId = control.dataset.error;
+    if (isInvalid) {
+      control.setAttribute('aria-invalid', 'true');
+      linkError(control, errId, true);
+      control.classList.add('user-invalid-fallback');
+    } else {
+      control.setAttribute('aria-invalid', 'false');
+      control.classList.remove('user-invalid-fallback');
+      linkError(control, errId, false);
+    }
+  }
+
+  form.querySelectorAll('input, select, textarea').forEach(function (ctrl) {
+    ctrl.setAttribute('aria-invalid', 'false');
+  });
+
+  form.addEventListener('blur', function (e) {
+    flagged.add(e.target);
+    syncAria(e.target);
+  }, true);
+
+  form.addEventListener('input', function (e) {
+    syncAria(e.target);
+  });
+
+  form.addEventListener('submit', function (e) {
+    syncHiddenInputs(collectState());
+    if (!form.checkValidity()) {
+      e.preventDefault();
+      var firstInvalid = form.querySelector(':invalid');
+      form.querySelectorAll(':invalid').forEach(function (ctrl) {
+        flagged.add(ctrl);
+        syncAria(ctrl);
+      });
+      if (firstInvalid) {
+        firstInvalid.focus();
+        announcer.textContent = 'Please complete the required fields: name, email, and phone.';
+      }
+      if (window.showToast) window.showToast('Please fill required fields (Name, Email, Phone).', 'error');
+    }
+  });
+
+  /* --- Toolbar Buttons --- */
+  function loadSample() {
+    applyState(SAMPLE_DATA);
+    updateAll();
+    if (window.showToast) window.showToast('Sample resume loaded!', 'success');
+  }
+
+  document.getElementById('btn-load-sample').addEventListener('click', loadSample);
+  var heroSample = document.getElementById('btn-load-sample-hero');
+  if (heroSample) {
+    heroSample.addEventListener('click', function () {
+      loadSample();
+      document.getElementById('builder').scrollIntoView({ behavior: 'smooth' });
+    });
+  }
+
+  document.getElementById('btn-clear-draft').addEventListener('click', function () {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    applyState({ template: 'neubrutalist', accent: 'yellow', skills: [], experience: [{}], education: [{}], projects: [{}] });
+    updateAll();
+    document.getElementById('draft-status').textContent = 'Draft Cleared';
+    if (window.showToast) window.showToast('Draft cleared.', 'info');
+  });
+
+  document.getElementById('btn-print-preview').addEventListener('click', function () {
+    window.print();
+  });
+
+  /* --- Intelligence Engine: JD Analyzer, 5-Bucket Match, Optimization & Versions --- */
+  var masterSnapshot = null;
+  var intelReportEl = document.getElementById('jd-intelligence-report');
+  var restoreMasterBtn = document.getElementById('btn-restore-master');
+  var versionListEl = document.getElementById('version-list');
+
+  function makeChipGroup(title, items, cls, emptyMsg) {
+    var box = el('div', 'intel-box');
+    box.append(el('div', 'intel-box-title', title + ' (' + items.length + ')'));
+    if (!items.length) {
+      box.append(el('span', 'hint', emptyMsg || 'None'));
+      return box;
+    }
+    var grp = el('div', 'jd-kw-group');
+    items.forEach(function (text) {
+      grp.append(el('span', 'kw-chip ' + cls, text));
+    });
+    box.append(grp);
+    return box;
+  }
+
+  function renderIntelligenceReport(data, atsDeltaText) {
+    if (!intelReportEl) return;
+    intelReportEl.hidden = false;
+    intelReportEl.replaceChildren();
+
+    var jd = data.parsed_jd || {};
+    var match = data.skill_match || {};
+    var gap = data.skill_gap || {};
+
+    var head = el('div', 'flex flex-wrap flex-between items-center mb-xs');
+    var titleText = [jd.job_title || 'Analyzed Job Description', jd.company ? '@ ' + jd.company : ''].filter(Boolean).join(' ');
+    head.append(el('strong', '', titleText));
+    var badges = el('div', 'flex flex-wrap');
+    if (typeof match.match_percentage === 'number') {
+      badges.append(el('span', 'badge ' + (match.match_percentage >= 70 ? 'badge-green' : 'badge-yellow'), 'Skill Match: ' + match.match_percentage + '%'));
+    }
+    if (atsDeltaText) {
+      badges.append(el('span', 'badge badge-blue', atsDeltaText));
+    }
+    head.append(badges);
+    intelReportEl.append(head);
+
+    if (data.optimization_notes && data.optimization_notes.length) {
+      var noteBox = el('div', 'intel-box mb-xs');
+      noteBox.style.background = 'var(--green-light)';
+      noteBox.append(el('div', 'intel-box-title', 'Optimization Summary (' + (data.optimization_mode || 'deterministic') + ')'));
+      var ul = el('ul', 'rp-bullets');
+      data.optimization_notes.forEach(function (n) { ul.append(el('li', '', n)); });
+      noteBox.append(ul);
+      intelReportEl.append(noteBox);
+    }
+
+    var grid = el('div', 'intel-grid');
+    grid.append(makeChipGroup('Exact Matches', match.exact_matches || [], 'kw-match', 'No exact matches yet'));
+    var semLabels = (match.semantic_matches || []).map(function (m) { return m.candidate_skill + ' \u2192 ' + m.jd_skill; });
+    grid.append(makeChipGroup('Related (Not Equivalent)', semLabels, 'kw-sem', 'None'));
+    grid.append(makeChipGroup('Missing JD Skills', match.missing_skills || [], 'kw-miss', 'None'));
+    grid.append(makeChipGroup('Verified in Experience', match.verified_experience || [], 'kw-match', 'Add project/role proof'));
+    intelReportEl.append(grid);
+
+    if (match.preferred_skills && match.preferred_skills.length) {
+      var prefLabels = match.preferred_skills.map(function (p) { return (p.status === 'exact' ? '\u2713 ' : '') + p.skill; });
+      var prefBox = makeChipGroup('Preferred Skills', prefLabels, 'kw-sem', 'None');
+      prefBox.style.marginTop = '0.6rem';
+      intelReportEl.append(prefBox);
+    }
+
+    if (gap.recommendations && gap.recommendations.length) {
+      var recBox = el('div', 'intel-box mt-xs');
+      recBox.append(el('div', 'intel-box-title', 'Gap Analysis & Recommendations'));
+      var rul = el('ul', 'rp-bullets');
+      gap.recommendations.forEach(function (r) { rul.append(el('li', '', r)); });
+      recBox.append(rul);
+      intelReportEl.append(recBox);
+    }
+
+    if (match.note) {
+      intelReportEl.append(el('p', 'hint mt-xs', match.note));
+    }
+  }
+
+  function refreshVersions() {
+    if (!versionListEl) return;
+    fetch('/api/versions')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data) return;
+        var list = data.versions || [];
+        versionListEl.replaceChildren();
+        if (!list.length) {
+          versionListEl.append(el('span', 'hint', 'No saved versions yet.'));
+          return;
+        }
+        list.forEach(function (ver) {
+          var row = el('div', 'version-item');
+          var info = el('div');
+          info.append(el('strong', '', ver.version_name));
+          var metaText = [
+            ver.target_job_title || 'General',
+            ver.company || '',
+            'ATS: ' + (ver.ats_score || 0) + '/100',
+            ver.optimization_mode || ''
+          ].filter(Boolean).join(' \u2022 ');
+          info.append(el('div', 'version-meta', metaText));
+
+          var actions = el('div', 'flex');
+          var loadBtn = el('button', 'btn btn-xs btn-blue', 'Load');
+          loadBtn.type = 'button';
+          loadBtn.addEventListener('click', function () {
+            fetch('/api/versions/' + ver.id)
+              .then(function (r) { return r.ok ? r.json() : null; })
+              .then(function (res) {
+                if (res && res.version && res.version.content) {
+                  var c = Object.assign({}, res.version.content, { job_description: res.version.jd_text || '' });
+                  applyState(c);
+                  updateAll();
+                  if (window.showToast) window.showToast('Loaded version: ' + ver.version_name, 'success');
+                }
+              });
+          });
+          var delBtn = el('button', 'btn btn-xs btn-pink', 'Delete');
+          delBtn.type = 'button';
+          delBtn.addEventListener('click', function () {
+            fetch('/api/versions/' + ver.id, { method: 'DELETE' })
+              .then(function () {
+                refreshVersions();
+                if (window.showToast) window.showToast('Deleted version.', 'info');
+              });
+          });
+          actions.append(loadBtn, delBtn);
+          row.append(info, actions);
+          versionListEl.append(row);
+        });
+      })
+      .catch(function () {});
+  }
+
+  var btnAnalyzeJd = document.getElementById('btn-analyze-jd');
+  if (btnAnalyzeJd) {
+    btnAnalyzeJd.addEventListener('click', function () {
+      var state = collectState();
+      if (!state.job_description || state.job_description.length < 20) {
+        if (window.showToast) window.showToast('Paste a full job description first.', 'error');
+        document.getElementById('job_description').focus();
+        return;
+      }
+      btnAnalyzeJd.disabled = true;
+      btnAnalyzeJd.textContent = 'Analyzing...';
+      fetch('/api/jd/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job_description: state.job_description, profile: state })
+      })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+        .then(function (res) {
+          if (!res.ok) {
+            if (window.showToast) window.showToast(res.body.error || 'Could not analyze JD.', 'error');
+            return;
+          }
+          renderIntelligenceReport(res.body);
+          if (window.showToast) window.showToast('JD analyzed & matched!', 'success');
+        })
+        .catch(function () {
+          if (window.showToast) window.showToast('JD analysis request failed.', 'error');
+        })
+        .finally(function () {
+          btnAnalyzeJd.disabled = false;
+          btnAnalyzeJd.textContent = 'Analyze JD & Match';
+        });
+    });
+  }
+
+  var btnOptimizeJd = document.getElementById('btn-optimize-jd');
+  if (btnOptimizeJd) {
+    btnOptimizeJd.addEventListener('click', function () {
+      var state = collectState();
+      if (!state.job_description || state.job_description.length < 20) {
+        if (window.showToast) window.showToast('Paste a target job description first.', 'error');
+        document.getElementById('job_description').focus();
+        return;
+      }
+      masterSnapshot = JSON.parse(JSON.stringify(state));
+      btnOptimizeJd.disabled = true;
+      btnOptimizeJd.textContent = 'Optimizing...';
+      var verName = (document.getElementById('version-name-input').value || '').trim();
+      fetch('/api/optimize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          job_description: state.job_description,
+          profile: state,
+          save_version: true,
+          version_name: verName
+        })
+      })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+        .then(function (res) {
+          if (!res.ok) {
+            if (window.showToast) window.showToast(res.body.error || 'Optimization failed.', 'error');
+            return;
+          }
+          var opt = res.body.optimized_profile;
+          if (opt) {
+            applyState(Object.assign({}, opt, { job_description: state.job_description }));
+            updateAll();
+          }
+          if (restoreMasterBtn) restoreMasterBtn.hidden = false;
+          var before = res.body.ats_before ? res.body.ats_before.total_score : 0;
+          var after = res.body.ats_after ? res.body.ats_after.total_score : 0;
+          renderIntelligenceReport(res.body, 'ATS: ' + before + ' \u2192 ' + after + '/100');
+          refreshVersions();
+          if (window.showToast) window.showToast('Optimized resume saved as new version! Master untouched.', 'success');
+        })
+        .catch(function () {
+          if (window.showToast) window.showToast('Optimization request failed.', 'error');
+        })
+        .finally(function () {
+          btnOptimizeJd.disabled = false;
+          btnOptimizeJd.textContent = 'Optimize Resume for JD';
+        });
+    });
+  }
+
+  if (restoreMasterBtn) {
+    restoreMasterBtn.addEventListener('click', function () {
+      if (masterSnapshot) {
+        applyState(masterSnapshot);
+        updateAll();
+        restoreMasterBtn.hidden = true;
+        if (window.showToast) window.showToast('Restored your master profile.', 'info');
+      }
+    });
+  }
+
+  var btnSaveMaster = document.getElementById('btn-save-master');
+  if (btnSaveMaster) {
+    btnSaveMaster.addEventListener('click', function () {
+      var state = collectState();
+      fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(state)
+      })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (res) {
+          if (res && res.saved && window.showToast) {
+            masterSnapshot = JSON.parse(JSON.stringify(state));
+            window.showToast('Master profile saved to database.', 'success');
+          }
+        });
+    });
+  }
+
+  var btnLoadMaster = document.getElementById('btn-load-master');
+  if (btnLoadMaster) {
+    btnLoadMaster.addEventListener('click', function () {
+      fetch('/api/profile')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (res) {
+          if (res && res.exists && res.profile) {
+            applyState(Object.assign({}, res.profile, { job_description: document.getElementById('job_description').value }));
+            updateAll();
+            if (window.showToast) window.showToast('Loaded master profile from DB.', 'success');
+          } else if (window.showToast) {
+            window.showToast('No master profile saved in DB yet.', 'info');
+          }
+        });
+    });
+  }
+
+  var btnSaveVersion = document.getElementById('btn-save-version');
+  if (btnSaveVersion) {
+    btnSaveVersion.addEventListener('click', function () {
+      var state = collectState();
+      var nameInput = document.getElementById('version-name-input');
+      var versionName = (nameInput.value || state.title || 'Saved Resume').trim();
+      fetch('/api/versions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          version_name: versionName,
+          content: state,
+          jd_text: state.job_description
+        })
+      })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (res) {
+          if (res && res.version) {
+            nameInput.value = '';
+            refreshVersions();
+            if (window.showToast) window.showToast('Saved version: ' + res.version.version_name, 'success');
+          }
+        });
+    });
+  }
+
+  /* --- Boot: Restore Saved Draft or Initialize Blank Entries --- */
+  var restored = null;
+  try {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) restored = JSON.parse(raw);
+  } catch (e) {}
+
+  if (restored && typeof restored === 'object') {
+    applyState(restored);
+  } else {
+    addExperience();
+    addEducation();
+    addProject();
+  }
+  updateAll();
+  refreshVersions();
+})();

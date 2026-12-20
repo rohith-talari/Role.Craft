@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('color-scheme');
+        if (saved === 'dark' || saved === 'light') {
+          document.querySelector('meta[name="color-scheme"]').content = saved;
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <title>{% block title %}Rolecraft — Dynamic Resume Generator{% endblock %}</title>
+  <meta name="description" content="Rolecraft — Dynamic Resume Generator with live A4 preview, ATS effectiveness scoring, JD keyword matching, and crisp PDF/DOCX export.">
+  <meta name="theme-color" content="#FFD23F">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Space+Grotesk:wght@500;700&family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='neubrutalism.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="reading-progress" id="reading-progress" aria-hidden="true"></div>
+
+  <nav class="nav" aria-label="Main navigation">
+    <div class="container container-wide">
+      <a href="{{ url_for('index') }}" class="nav-logo">
+        ROLE<span class="nav-logo-dot">.</span>CRAFT
+      </a>
+      <ul class="nav-links" role="list">
+        <li><a href="{{ url_for('index') }}" {% if request.path == '/' and request.method == 'GET' %}class="active"{% endif %}>Builder</a></li>
+        <li><a href="{{ url_for('index') }}#template-section">Templates</a></li>
+        <li><a href="{{ url_for('index') }}#jd-section">JD Match</a></li>
+        <li><a href="{{ url_for('resume_audit_page') }}" {% if request.path == '/resume-audit' %}class="active"{% endif %}>Resume Audit</a></li>
+      </ul>
+      <div class="nav-actions">
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle color theme" title="Switch light / dark theme">
+          <span class="theme-icon-dark" aria-hidden="true">&#9790;</span>
+          <span class="theme-icon-light" aria-hidden="true">&#9728;</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main id="main">
+    {% block content %}{% endblock %}
+  </main>
+
+  <div class="toast-container" id="toast-container" role="status" aria-live="polite"></div>
+
+  <footer class="footer">
+    <div class="container container-wide">
+      <div class="footer-inner">
+        <div>
+          <div class="footer-brand">ROLE<span style="color: var(--pink);">.</span>CRAFT</div>
+        </div>
+        <div style="color: #ccc;">
+          border: 3px solid #000; &bull; box-shadow: 5px 5px 0 0 #000; &bull; radius: 0;
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

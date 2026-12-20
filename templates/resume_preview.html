@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+{% block title %}Preview — {{ name or 'Resume' }} | Rolecraft{% endblock %}
+
+{% block content %}
+<div class="bg-yellow" style="border-bottom: var(--border-thick); padding: 1.5rem 0;">
+  <div class="container container-wide flex flex-wrap flex-between items-center">
+    <div>
+      <span class="badge badge-pink mb-xs">Ready to Ship</span>
+      <h1 class="display" style="font-size: clamp(1.8rem, 3.6vw, 2.7rem); color: #000;">{{ name or 'Your Resume' }}</h1>
+      <p style="font-family:var(--font-mono); font-size:0.82rem; color:#000;">
+        Template: <strong>{{ template_key|title }}</strong> &bull;
+        Accent: <strong>{{ accent_key|title }}</strong> &bull;
+        Effectiveness: <strong>{{ analysis.score }}/100 ({{ analysis.label }})</strong>
+      </p>
+    </div>
+    <div class="action-bar no-print">
+      <a href="{{ url_for('index') }}" class="btn">&larr; Edit Resume</a>
+      <button type="button" class="btn btn-yellow" id="btn-print-sheet">Print / Save PDF</button>
+      <form action="/generate_pdf" method="POST" style="display:inline;">
+        {% for key, value in data.items() %}
+        <input type="hidden" name="{{ key }}" value="{{ value }}">
+        {% endfor %}
+        <button type="submit" class="btn btn-green">Download A4 PDF</button>
+      </form>
+      <form action="/generate_docx" method="POST" style="display:inline;">
+        {% for key, value in data.items() %}
+        <input type="hidden" name="{{ key }}" value="{{ value }}">
+        {% endfor %}
+        <button type="submit" class="btn btn-yellow">Download DOCX</button>
+      </form>
+      <form action="/analyze_and_match" method="POST" style="display:inline;">
+        {% for key, value in data.items() %}
+        <input type="hidden" name="{{ key }}" value="{{ value }}">
+        {% endfor %}
+        <button type="submit" class="btn btn-blue">Find Matching Jobs &rarr;</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<section style="padding: 2rem 0 3.5rem;">
+  <div class="container container-wide">
+    {% if pdf_error %}
+    <div class="nb-alert nb-alert-warn no-print" role="alert">
+      <strong>PDF Note:</strong> {{ pdf_error }}
+    </div>
+    {% endif %}
+
+    <div class="studio-grid" style="grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);">
+      <!-- FULL RESUME SHEET -->
+      <div>
+        <div class="preview-frame" style="max-height:none;">
+          <div class="resume-paper rp-{{ template_key }}" style="--accent: {{ accent_hex }};">
+            {% if template_key == 'modern' %}
+              <div class="rp-side">
+                <div class="rp-name">{{ name or 'Your Name' }}</div>
+                {% if title %}<div class="rp-role">{{ title }}</div>{% endif %}
+                <div class="rp-side-sec">
+                  <div class="rp-side-title">Contact</div>
+                  {% if email %}<div class="rp-contact-item">{{ email }}</div>{% endif %}
+                  {% if phone %}<div class="rp-contact-item">{{ phone }}</div>{% endif %}
+                  {% if location %}<div class="rp-contact-item">{{ location }}</div>{% endif %}
+                  {% if linkedin %}<div class="rp-contact-item">{{ linkedin }}</div>{% endif %}
+                  {% if portfolio %}<div class="rp-contact-item">{{ portfolio }}</div>{% endif %}
+                </div>
+                {% if skills_list %}
+                <div class="rp-side-sec">
+                  <div class="rp-side-title">Skills</div>
+                  {% for s in skills_list %}<span class="rp-skill">{{ s }}</span>{% endfor %}
+                </div>
+                {% endif %}
+                {% if languages %}
+                <div class="rp-side-sec">
+                  <div class="rp-side-title">Languages</div>
+                  <div class="rp-contact-item">{{ languages|join(', ') }}</div>
+                </div>
+                {% endif %}
+                {% if certifications %}
+                <div class="rp-side-sec">
+                  <div class="rp-side-title">Certifications</div>
+                  {% for c in certifications %}<div class="rp-contact-item">&bull; {{ c }}</div>{% endfor %}
+                </div>
+                {% endif %}
+              </div>
+              <div class="rp-main">
+                {% if summary %}
+                <div class="rp-section">
+                  <div class="rp-sec-title">Profile</div>
+                  <div>{{ summary }}</div>
+                </div>
+                {% endif %}
+                {% if experience_items %}
+                <div class="rp-section">
+                  <div class="rp-sec-title">Experience</div>
+                  {% for exp in experience_items %}
+                  <div class="rp-item">
+                    <div class="rp-item-head">
+                      <span>{{ exp.role or exp.company }}</span>
+                      <span class="rp-item-dates">{{ exp.dates }}</span>
+                    </div>
+                    {% if exp.company or exp.location %}
+                    <div class="rp-item-sub">{{ exp.company }}{% if exp.company and exp.location %} &bull; {% endif %}{{ exp.location }}</div>
+                    {% endif %}
+                    {% if exp.bullets %}
+                    <ul class="rp-bullets">{% for b in exp.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+                    {% elif exp.highlights %}
+                    <div>{{ exp.highlights }}</div>
+                    {% endif %}
+                  </div>
+                  {% endfor %}
+                </div>
+                {% endif %}
+                {% if project_items %}
+                <div class="rp-section">
+                  <div class="rp-sec-title">Projects</div>
+                  {% for proj in project_items %}
+                  <div class="rp-item">
+                    <div class="rp-item-head">
+                      <span>{{ proj.name }}</span>
+                      <span class="rp-item-dates">{{ proj.link }}</span>
+                    </div>
+                    {% if proj.tech %}<div class="rp-item-sub">{{ proj.tech }}</div>{% endif %}
+                    {% if proj.bullets %}
+                    <ul class="rp-bullets">{% for b in proj.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+                    {% elif proj.highlights %}
+                    <div>{{ proj.highlights }}</div>
+                    {% endif %}
+                  </div>
+                  {% endfor %}
+                </div>
+                {% endif %}
+                {% if education_items %}
+                <div class="rp-section">
+                  <div class="rp-sec-title">Education</div>
+                  {% for edu in education_items %}
+                  <div class="rp-item">
+                    <div class="rp-item-head">
+                      <span>{{ edu.degree }}</span>
+                      <span class="rp-item-dates">{{ edu.dates }}</span>
+                    </div>
+                    {% if edu.school %}<div class="rp-item-sub">{{ edu.school }}</div>{% endif %}
+                    {% if edu.details %}<div>{{ edu.details }}</div>{% endif %}
+                  </div>
+                  {% endfor %}
+                </div>
+                {% endif %}
+              </div>
+            {% else %}
+              <div class="rp-header">
+                <div class="rp-name">{{ name or 'Your Name' }}</div>
+                {% if title %}<div class="rp-role">{{ title }}</div>{% endif %}
+                <div class="rp-contact">
+                  {% if email %}<span>{{ email }}</span>{% endif %}
+                  {% if phone %}<span>{{ phone }}</span>{% endif %}
+                  {% if location %}<span>{{ location }}</span>{% endif %}
+                  {% if linkedin %}<span>{{ linkedin }}</span>{% endif %}
+                  {% if portfolio %}<span>{{ portfolio }}</span>{% endif %}
+                </div>
+              </div>
+              <div class="rp-body">
+                {% if summary %}
+                <div class="rp-section">
+                  <div class="rp-sec-title">Profile</div>
+                  <div>{{ summary }}</div>
+                </div>
+                {% endif %}
+                {% if experience_items %}
+                <div class="rp-section">
+                  <div class="rp-sec-title">Experience</div>
+                  {% for exp in experience_items %}
+                  <div class="rp-item">
+                    <div class="rp-item-head">
+                      <span>{{ exp.role or exp.company }}</span>
+                      <span class="rp-item-dates">{{ exp.dates }}</span>
+                    </div>
+                    {% if exp.company or exp.location %}
+                    <div class="rp-item-sub">{{ exp.company }}{% if exp.company and exp.location %} &bull; {% endif %}{{ exp.location }}</div>
+                    {% endif %}
+                    {% if exp.bullets %}
+                    <ul class="rp-bullets">{% for b in exp.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+                    {% elif exp.highlights %}
+                    <div>{{ exp.highlights }}</div>
+                    {% endif %}
+                  </div>
+                  {% endfor %}
+                </div>
+                {% endif %}
+                {% if project_items %}
+                <div class="rp-section">
+                  <div class="rp-sec-title">Projects</div>
+                  {% for proj in project_items %}
+                  <div class="rp-item">
+                    <div class="rp-item-head">
+                      <span>{{ proj.name }}</span>
+                      <span class="rp-item-dates">{{ proj.link }}</span>
+                    </div>
+                    {% if proj.tech %}<div class="rp-item-sub">{{ proj.tech }}</div>{% endif %}
+                    {% if proj.bullets %}
+                    <ul class="rp-bullets">{% for b in proj.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+                    {% elif proj.highlights %}
+                    <div>{{ proj.highlights }}</div>
+                    {% endif %}
+                  </div>
+                  {% endfor %}
+                </div>
+                {% endif %}
+                {% if skills_list %}
+                <div class="rp-section">
+                  <div class="rp-sec-title">Skills</div>
+                  <div>{% for s in skills_list %}<span class="rp-skill">{{ s }}</span>{% endfor %}</div>
+                </div>
+                {% endif %}
+                {% if education_items %}
+                <div class="rp-section">
+                  <div class="rp-sec-title">Education</div>
+                  {% for edu in education_items %}
+                  <div class="rp-item">
+                    <div class="rp-item-head">
+                      <span>{{ edu.degree }}</span>
+                      <span class="rp-item-dates">{{ edu.dates }}</span>
+                    </div>
+                    {% if edu.school %}<div class="rp-item-sub">{{ edu.school }}</div>{% endif %}
+                    {% if edu.details %}<div>{{ edu.details }}</div>{% endif %}
+                  </div>
+                  {% endfor %}
+                </div>
+                {% endif %}
+                {% if certifications %}
+                <div class="rp-section">
+                  <div class="rp-sec-title">Certifications</div>
+                  <ul class="rp-bullets">{% for c in certifications %}<li>{{ c }}</li>{% endfor %}</ul>
+                </div>
+                {% endif %}
+                {% if languages %}
+                <div class="rp-section">
+                  <div class="rp-sec-title">Languages</div>
+                  <div>{{ languages|join(', ') }}</div>
+                </div>
+                {% endif %}
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: AUDIT & JD REPORT -->
+      <aside class="score-panel no-print" style="display:flex; flex-direction:column; gap:1.25rem;">
+        <div class="card">
+          <div class="score-header">
+            <div class="score-box {% if analysis.score >= 80 %}is-strong{% elif analysis.score >= 55 %}is-mid{% else %}is-low{% endif %}">
+              <span class="score-num">{{ analysis.score }}</span>
+              <span class="score-max">/ 100</span>
+            </div>
+            <div>
+              <span class="section-label" style="margin-bottom:0.25rem;">ATS Audit</span>
+              <div class="card-title">{{ analysis.label }}</div>
+              <div class="text-xs font-mono text-muted">{{ analysis.skills|length }} skills &bull; {{ analysis.metrics_count }} metrics &bull; {{ analysis.experience_years }} yrs exp</div>
+            </div>
+          </div>
+
+          <ul class="tips-list">
+            {% for tip in analysis.tips %}
+            <li class="{% if tip.ok %}tip-ok{% endif %}">
+              <span aria-hidden="true">{{ '✓' if tip.ok else '!' }}</span>
+              <span>{{ tip.text }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+
+          {% if analysis.ats_report and analysis.ats_report.breakdown %}
+          <div class="intel-panel">
+            <div class="font-mono text-xs" style="font-weight:700;">ATS WEIGHTED BREAKDOWN</div>
+            <div class="ats-dim-list">
+              {% for dim in analysis.ats_report.breakdown %}
+              {% set pct = ((dim.score / dim.max) * 100) if dim.max else 0 %}
+              <div class="ats-dim-row">
+                <div class="flex flex-between items-center">
+                  <strong>{{ dim.label }}</strong>
+                  <span class="font-mono">{{ dim.score }}/{{ dim.max }}</span>
+                </div>
+                <div class="ats-dim-track">
+                  <div class="ats-dim-fill {% if pct >= 75 %}is-strong{% elif pct < 45 %}is-low{% endif %}" style="width: {{ pct }}%;"></div>
+                </div>
+                <div class="hint">{{ dim.explanation }}</div>
+              </div>
+              {% endfor %}
+            </div>
+            <p class="hint mt-xs">{{ analysis.ats_report.disclaimer }}</p>
+          </div>
+          {% endif %}
+        </div>
+
+        {% if analysis.jd_match %}
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">JD Keyword Match</div>
+            <span class="badge {% if analysis.jd_match.percentage >= 70 %}badge-green{% elif analysis.jd_match.percentage >= 40 %}badge-yellow{% else %}badge-pink{% endif %}">{{ analysis.jd_match.percentage }}%</span>
+          </div>
+          {% if analysis.jd_match.matched %}
+          <div class="mb-sm">
+            <div class="text-xs font-mono" style="font-weight:700;">MATCHED ({{ analysis.jd_match.matched|length }})</div>
+            <div class="jd-kw-group">
+              {% for kw in analysis.jd_match.matched %}<span class="kw-chip kw-match">{{ kw }}</span>{% endfor %}
+            </div>
+          </div>
+          {% endif %}
+          {% if analysis.jd_match.missing %}
+          <div>
+            <div class="text-xs font-mono" style="font-weight:700;">MISSING ({{ analysis.jd_match.missing|length }})</div>
+            <div class="jd-kw-group">
+              {% for kw in analysis.jd_match.missing %}<span class="kw-chip kw-miss">{{ kw }}</span>{% endfor %}
+            </div>
+          </div>
+          {% endif %}
+        </div>
+        {% endif %}
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}

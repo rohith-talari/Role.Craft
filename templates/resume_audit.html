@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block title %}Resume Audit | Rolecraft{% endblock %}
+
+{% block content %}
+<header class="hero">
+  <div class="pattern-dots" aria-hidden="true"></div>
+  <div class="container container-wide">
+    <div class="hero-grid">
+      <div class="hero-content">
+        <span class="badge badge-pink mb-xs">ATS &amp; JD Intelligence</span>
+        <h1 class="hero-title">RESUME AUDIT.</h1>
+        <p class="hero-subtitle">
+          Upload any PDF or DOCX resume (or pick a saved version) to get two independent scores: <strong>JD Compatibility</strong> and <strong>ATS Compatibility</strong>.
+        </p>
+      </div>
+      <div class="hero-cards" aria-hidden="true">
+        <div class="hero-card">score 1: JD Match (0-100)</div>
+        <div class="hero-card">score 2: ATS Parse (0-100)</div>
+        <div class="hero-card">export: PDF + DOCX ready</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="studio-wrap">
+  <div class="container container-wide">
+    <div class="studio-grid">
+      <!-- LEFT COLUMN: INPUTS & HISTORY -->
+      <div class="studio-form-col">
+        <div class="card mb-md">
+          <div class="card-header">
+            <div>
+              <span class="section-label" style="margin-bottom:0.25rem;">01 &mdash; Audit Inputs</span>
+              <div class="card-title">Resume &amp; Target Job Description</div>
+            </div>
+            <span class="badge" id="audit-ai-badge">{{ 'AI: ' + ai_status.provider if ai_status and ai_status.configured else 'Local Heuristic' }}</span>
+          </div>
+
+          <form id="audit-form" novalidate>
+            <div class="field">
+              <label class="nb-label" for="resume_file">Upload Resume (PDF or DOCX, max 10 MB)</label>
+              <span class="hint">Works independently on any external resume — not just resumes created here.</span>
+              <input class="nb-input" type="file" id="resume_file" name="resume_file" accept=".pdf,.docx">
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label class="nb-label" for="saved_resume_select">Or Select Saved Resume</label>
+                <select class="nb-select" id="saved_resume_select" name="saved_resume_select">
+                  <option value="">-- Use uploaded file --</option>
+                  {% if has_master %}
+                  <option value="master">Master Profile (Saved in DB)</option>
+                  {% endif %}
+                  {% for ver in saved_versions %}
+                  <option value="ver:{{ ver.id }}">{{ ver.version_name }} (ATS {{ ver.ats_score }}/100)</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="field">
+                <label class="nb-label" for="saved_jd_select">Or Select Saved JD</label>
+                <select class="nb-select" id="saved_jd_select" name="jd_id">
+                  <option value="">-- Paste JD below --</option>
+                  {% for jd in saved_jds %}
+                  <option value="{{ jd.id }}">{{ jd.title or 'Untitled JD' }}{% if jd.company %} @ {{ jd.company }}{% endif %}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="nb-label" for="audit_jd">Target Job Description (Optional for ATS-only audit)</label>
+              <span class="hint">Paste the full JD to compute the separate JD Compatibility Score and keyword gap report.</span>
+              <textarea class="nb-textarea" id="audit_jd" name="job_description" rows="6" placeholder="Paste full Job Description here..."></textarea>
+            </div>
+
+            <div class="action-bar">
+              <button type="submit" class="btn btn-primary" id="btn-run-audit">Analyze Resume</button>
+              <button type="button" class="btn btn-sm" id="btn-reset-audit">Reset</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- SAVED AUDIT REPORT HISTORY -->
+        <details class="nb-details" id="audit-history-details" open>
+          <summary>02 &mdash; Saved Audit Reports</summary>
+          <div class="nb-details-body">
+            <div id="audit-report-list" class="version-list">
+              <span class="hint">No saved audit reports yet.</span>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <!-- RIGHT COLUMN: DUAL-SCORE RESULTS DASHBOARD -->
+      <div class="studio-preview-col" style="position:static;">
+        <div class="card" id="audit-empty-state">
+          <div class="card-title mb-xs">Ready to Audit</div>
+          <p class="hint">Upload a PDF/DOCX resume or choose a saved resume, optionally paste a target Job Description, and click <strong>Analyze Resume</strong>.</p>
+          <p class="hint mt-xs">You will receive two strictly independent scores: <strong>JD Compatibility</strong> (content fit) and <strong>ATS Compatibility</strong> (structure, formatting, parsing, and quality).</p>
+        </div>
+
+        <div id="audit-results" hidden>
+          <!-- TWO INDEPENDENT SCORES -->
+          <div class="intel-grid" style="margin-top:0; margin-bottom:1.25rem;">
+            <div class="card" id="jd-score-card">
+              <span class="section-label" style="margin-bottom:0.4rem;">Score 1 &mdash; Content Fit</span>
+              <div class="score-header" style="margin-bottom:0.5rem;">
+                <div class="score-box is-mid" id="audit-jd-box">
+                  <span class="score-num" id="audit-jd-num">--</span>
+                  <span class="score-max">/ 100</span>
+                </div>
+                <div>
+                  <div class="card-title" style="font-size:1rem;">JD Compatibility</div>
+                  <span class="badge" id="audit-jd-label">No JD</span>
+                </div>
+              </div>
+              <p class="hint" id="audit-jd-disclaimer"></p>
+            </div>
+
+            <div class="card" id="ats-score-card">
+              <span class="section-label" style="margin-bottom:0.4rem;">Score 2 &mdash; Technical Parse</span>
+              <div class="score-header" style="margin-bottom:0.5rem;">
+                <div class="score-box is-mid" id="audit-ats-box">
+                  <span class="score-num" id="audit-ats-num">--</span>
+                  <span class="score-max">/ 100</span>
+                </div>
+                <div>
+                  <div class="card-title" style="font-size:1rem;">ATS Compatibility</div>
+                  <span class="badge" id="audit-ats-label">Pending</span>
+                </div>
+              </div>
+              <p class="hint" id="audit-ats-confidence"></p>
+            </div>
+          </div>
+
+          <div class="nb-alert nb-alert-warn" id="audit-ocr-alert" hidden role="alert"></div>
+
+          <!-- BEFORE & AFTER COMPARISON (shown after Optimize My Resume) -->
+          <div class="card mb-md" id="audit-compare-card" hidden style="background: var(--green-light);">
+            <div class="card-header">
+              <div class="card-title">Before vs After Optimization</div>
+              <span class="badge badge-green" id="audit-compare-mode">Optimized</span>
+            </div>
+            <div class="intel-grid" style="margin-top:0;">
+              <div class="intel-box" style="background:var(--surface);">
+                <div class="intel-box-title">JD Match Score</div>
+                <strong id="cmp-jd-delta">--</strong>
+              </div>
+              <div class="intel-box" style="background:var(--surface);">
+                <div class="intel-box-title">ATS Compatibility Score</div>
+                <strong id="cmp-ats-delta">--</strong>
+              </div>
+            </div>
+            <ul class="tips-list" id="audit-opt-notes"></ul>
+            <div class="action-bar mt-sm">
+              <button type="button" class="btn btn-sm btn-green" id="btn-export-opt-pdf">Download Optimized PDF</button>
+              <button type="button" class="btn btn-sm btn-yellow" id="btn-export-opt-docx">Download Optimized DOCX</button>
+              <button type="button" class="btn btn-sm btn-blue" id="btn-reaudit-opt">Re-Audit Optimized Version</button>
+            </div>
+          </div>
+
+          <!-- JD COMPATIBILITY BREAKDOWN -->
+          <div class="card mb-md" id="audit-jd-details" hidden>
+            <div class="card-header">
+              <div class="card-title">JD Compatibility Breakdown</div>
+              <span class="badge badge-blue">Weighted 100%</span>
+            </div>
+            <div class="ats-dim-list" id="audit-jd-breakdown"></div>
+            <div class="intel-grid" id="audit-skill-buckets"></div>
+            <div id="audit-weak-sections" class="mt-sm"></div>
+          </div>
+
+          <!-- ATS VALIDATION BREAKDOWN -->
+          <div class="card mb-md">
+            <div class="card-header">
+              <div class="card-title">ATS Friendliness &amp; Parsing Report</div>
+              <span class="badge badge-yellow">4 Pillars &times; 25</span>
+            </div>
+            <div class="ats-dim-list" id="audit-ats-categories"></div>
+            <div id="audit-issues-wrap" class="mt-sm"></div>
+            <p class="hint mt-xs" id="audit-ats-disclaimer"></p>
+          </div>
+
+          <!-- SELECTABLE RECOMMENDATIONS + OPTIMIZE ACTION -->
+          <div class="card" style="background: var(--yellow-light);">
+            <div class="card-header">
+              <div class="card-title">Recommendations</div>
+              <span class="badge badge-green">Select to Apply</span>
+            </div>
+            <div id="audit-recs-list" class="version-list" style="margin-top:0;"></div>
+            <div class="action-bar mt-sm">
+              <button type="button" class="btn btn-primary" id="btn-optimize-audit">Optimize My Resume</button>
+            </div>
+            <p class="hint mt-xs">Creates a new independent version — never overwrites your uploaded file or master profile. Zero skills or metrics are fabricated.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Hidden export form reused for downloading optimized PDF / DOCX -->
+<form id="opt-export-form" method="POST" action="/generate_pdf" hidden>
+  <input type="hidden" name="template" id="opt_exp_template" value="executive">
+  <input type="hidden" name="accent" id="opt_exp_accent" value="yellow">
+  <input type="hidden" name="name" id="opt_exp_name">
+  <input type="hidden" name="title" id="opt_exp_title">
+  <input type="hidden" name="email" id="opt_exp_email">
+  <input type="hidden" name="phone" id="opt_exp_phone">
+  <input type="hidden" name="location" id="opt_exp_location">
+  <input type="hidden" name="linkedin" id="opt_exp_linkedin">
+  <input type="hidden" name="portfolio" id="opt_exp_portfolio">
+  <input type="hidden" name="summary" id="opt_exp_summary">
+  <input type="hidden" name="skills" id="opt_exp_skills">
+  <input type="hidden" name="experience_json" id="opt_exp_experience_json">
+  <input type="hidden" name="education_json" id="opt_exp_education_json">
+  <input type="hidden" name="projects_json" id="opt_exp_projects_json">
+  <input type="hidden" name="certifications" id="opt_exp_certifications">
+  <input type="hidden" name="languages" id="opt_exp_languages">
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='audit.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Job Matches &amp; Skill Profile | Rolecraft{% endblock %}
+
+{% block content %}
+<header class="hero" style="background: var(--green);">
+  <div class="pattern-dots" aria-hidden="true"></div>
+  <div class="container container-wide">
+    <div class="hero-content">
+      <span class="badge badge-yellow mb-xs">Skills &amp; Market Match</span>
+      <h1 class="hero-title" style="font-size: clamp(2rem, 4.5vw, 3.2rem);">YOUR JOB MATCHES</h1>
+      <p class="hero-subtitle">
+        Tailored live job search tracks for <strong>{{ user_data.get('title') or 'your profile' }}</strong> in <strong>{{ location }}</strong>.
+      </p>
+      <div class="hero-cta">
+        <a href="{{ url_for('index') }}" class="btn btn-primary">&larr; Back to Editor</a>
+        <form action="/generate_pdf" method="POST" style="display:inline;">
+          {% for key, value in user_data.items() %}
+          <input type="hidden" name="{{ key }}" value="{{ value }}">
+          {% endfor %}
+          <button type="submit" class="btn btn-yellow">Download A4 PDF</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section style="padding: 2rem 0 3.5rem;">
+  <div class="container container-wide">
+    <div class="stats-row">
+      <div class="stat-card is-yellow">
+        <div class="stat-number">{{ score }}/100</div>
+        <div class="stat-label">{{ score_label }}</div>
+      </div>
+      <div class="stat-card is-blue">
+        <div class="stat-number">{{ skills|length }}</div>
+        <div class="stat-label">Skills Detected</div>
+      </div>
+      <div class="stat-card is-pink">
+        <div class="stat-number">{{ experience }}y</div>
+        <div class="stat-label">Est. Experience</div>
+      </div>
+      <div class="stat-card is-green">
+        <div class="stat-number">{{ jobs|length }}</div>
+        <div class="stat-label">Search Tracks</div>
+      </div>
+    </div>
+
+    <div class="studio-grid" style="grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);">
+      <!-- LEFT: SKILL PROFILE -->
+      <div style="display:flex; flex-direction:column; gap:1.25rem;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Detected Skill Profile</div>
+          </div>
+          {% if categorized_skills %}
+            {% for category, items in categorized_skills.items() %}
+            <div class="category-block">
+              <div class="category-title">{{ category }}</div>
+              <div class="flex flex-wrap">
+                {% for s in items %}
+                <span class="badge badge-yellow">{{ s }}</span>
+                {% endfor %}
+              </div>
+            </div>
+            {% endfor %}
+          {% else %}
+            <p class="text-muted text-sm">No skills detected yet. Head back and add your stack!</p>
+          {% endif %}
+        </div>
+
+        {% if role_suggestions %}
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Best-Fit Role Titles</div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:0.6rem;">
+            {% for rs in role_suggestions %}
+            <div>
+              <div class="flex flex-between items-center text-sm" style="font-weight:700;">
+                <span>{{ rs.role }}</span>
+                <span class="font-mono">{{ rs.score }}%</span>
+              </div>
+              <div class="score-bar-track" style="height:10px;">
+                <div class="score-bar-fill is-strong" style="width: {{ rs.score }}%;"></div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- RIGHT: MATCHED JOB TRACKS -->
+      <div>
+        <div class="flex flex-between items-center mb-sm flex-wrap">
+          <h2 style="font-size:1.5rem;">Recommended Opportunities ({{ jobs|length }})</h2>
+          <span class="badge badge-blue">Direct Board Links</span>
+        </div>
+
+        {% if jobs %}
+        <div class="jobs-grid">
+          {% for job in jobs %}
+          <article class="job-card">
+            <div class="job-card-top">
+              <div>
+                <div class="job-title">{{ job.title }}</div>
+                <div class="job-meta">{{ job.company }} &bull; {{ job.location }}</div>
+              </div>
+              <span class="badge {% if job.match_pct >= 75 %}badge-green{% elif job.match_pct >= 40 %}badge-yellow{% else %}badge-pink{% endif %}">
+                {{ job.match_pct }}% Match
+              </span>
+            </div>
+
+            {% if job.salary %}
+            <div class="text-sm font-mono"><strong>Salary:</strong> {{ job.salary }}</div>
+            {% endif %}
+
+            <div class="flex flex-wrap">
+              {% for req in job.skills_required %}
+              <span class="badge">{{ req }}</span>
+              {% endfor %}
+            </div>
+
+            <div class="job-links">
+              {% if job.boards %}
+                {% for b in job.boards %}
+                <a href="{{ b.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-xs {% if loop.first %}btn-yellow{% endif %}">{{ b.board }} &nearr;</a>
+                {% endfor %}
+              {% else %}
+                <a href="{{ job.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-green">Open Listing &nearr;</a>
+              {% endif %}
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="card">
+          <p>No matching tracks found. Add more skills or a target job title to sharpen matches.</p>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ name or 'Resume' }} - Resume</title>
+  <style>
+    @page { size: A4; margin: 13mm 14mm 13mm 14mm; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+      color: #0F172A;
+      background: #FFFFFF;
+      font-size: 9.7pt;
+      line-height: 1.46;
+    }
+    .header {
+      border-left: 5px solid {{ accent_hex|default('#74B9FF') }};
+      padding: 2px 0 4px 14px;
+      margin-bottom: 16px;
+    }
+    .name {
+      font-size: 22pt;
+      font-weight: 700;
+      color: #000000;
+      letter-spacing: -0.2px;
+      line-height: 1.05;
+    }
+    .headline {
+      font-family: 'Courier New', monospace;
+      font-size: 9.6pt;
+      font-weight: 700;
+      color: #334155;
+      margin-top: 4px;
+    }
+    .contact {
+      font-family: 'Courier New', monospace;
+      font-size: 7.5pt;
+      color: #334155;
+      margin-top: 6px;
+    }
+    .section { margin-bottom: 15px; }
+    .sec-title {
+      font-family: 'Courier New', monospace;
+      font-size: 9.2pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #000000;
+      border-bottom: 1.5px solid #0F172A;
+      padding-bottom: 2px;
+      margin-bottom: 8px;
+    }
+    .skills-panel {
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      padding: 8px 10px;
+      font-family: 'Courier New', monospace;
+      font-size: 8.5pt;
+      line-height: 1.55;
+      color: #0F172A;
+    }
+    .item {
+      margin-bottom: 11px;
+      page-break-inside: avoid;
+    }
+    .item:last-child { margin-bottom: 0; }
+    table.row { width: 100%; border-collapse: collapse; }
+    table.row td { padding: 0; vertical-align: baseline; }
+    .role { font-size: 10.1pt; font-weight: 700; color: #000000; }
+    .dates { text-align: right; font-family: 'Courier New', monospace; font-size: 8.2pt; color: #334155; white-space: nowrap; padding-left: 12px; }
+    .sub { font-size: 8.9pt; color: #334155; margin-top: 1px; }
+    .stack-line { font-family: 'Courier New', monospace; font-size: 8.1pt; color: #475569; margin-top: 1px; }
+    ul.bullets { margin: 4px 0 0 0; padding-left: 16px; font-size: 9.2pt; }
+    ul.bullets li { margin-bottom: 2.5px; }
+    .plain { font-size: 9.3pt; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="name">{{ name or 'Your Name' }}</div>
+    {% if title %}<div class="headline">{{ title }}</div>{% endif %}
+    <div class="contact">
+      {% set parts = [] %}
+      {% if email %}{% set _ = parts.append(email) %}{% endif %}
+      {% if phone %}{% set _ = parts.append(phone) %}{% endif %}
+      {% if location %}{% set _ = parts.append(location) %}{% endif %}
+      {% if linkedin %}{% set _ = parts.append(linkedin) %}{% endif %}
+      {% if portfolio %}{% set _ = parts.append(portfolio) %}{% endif %}
+      {{ parts|join('  |  ') }}
+    </div>
+  </div>
+
+  {% if summary %}
+  <div class="section">
+    <div class="sec-title">Summary</div>
+    <div class="plain">{{ summary }}</div>
+  </div>
+  {% endif %}
+
+  {% if skills_list %}
+  <div class="section">
+    <div class="sec-title">Technical Skills</div>
+    <div class="skills-panel">{{ skills_list|join('  •  ') }}</div>
+  </div>
+  {% endif %}
+
+  {% if experience_items %}
+  <div class="section">
+    <div class="sec-title">Experience</div>
+    {% for exp in experience_items %}
+    <div class="item">
+      <table class="row">
+        <tr>
+          <td class="role">{{ exp.role or exp.company }}</td>
+          <td class="dates">{{ exp.dates }}</td>
+        </tr>
+      </table>
+      {% if exp.company or exp.location %}
+      <div class="sub">{{ exp.company }}{% if exp.company and exp.location %} &bull; {% endif %}{{ exp.location }}</div>
+      {% endif %}
+      {% if exp.bullets %}
+      <ul class="bullets">{% for b in exp.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+      {% elif exp.highlights %}
+      <div class="plain">{{ exp.highlights }}</div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if project_items %}
+  <div class="section">
+    <div class="sec-title">Projects</div>
+    {% for proj in project_items %}
+    <div class="item">
+      <table class="row">
+        <tr>
+          <td class="role">{{ proj.name }}</td>
+          <td class="dates">{{ proj.link }}</td>
+        </tr>
+      </table>
+      {% if proj.tech %}<div class="stack-line">Stack: {{ proj.tech }}</div>{% endif %}
+      {% if proj.bullets %}
+      <ul class="bullets">{% for b in proj.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+      {% elif proj.highlights %}
+      <div class="plain">{{ proj.highlights }}</div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if education_items %}
+  <div class="section">
+    <div class="sec-title">Education</div>
+    {% for edu in education_items %}
+    <div class="item">
+      <table class="row">
+        <tr>
+          <td class="role">{{ edu.degree }}</td>
+          <td class="dates">{{ edu.dates }}</td>
+        </tr>
+      </table>
+      {% if edu.school %}<div class="sub">{{ edu.school }}</div>{% endif %}
+      {% if edu.details %}<div class="plain">{{ edu.details }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if certifications %}
+  <div class="section">
+    <div class="sec-title">Certifications</div>
+    <ul class="bullets">{% for c in certifications %}<li>{{ c }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  {% if languages %}
+  <div class="section" style="margin-bottom:0;">
+    <div class="sec-title">Languages</div>
+    <div class="plain">{{ languages|join(', ') }}</div>
+  </div>
+  {% endif %}
+</body>
+</html>

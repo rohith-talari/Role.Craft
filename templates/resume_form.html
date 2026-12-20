@@ -1,0 +1,468 @@
+{% extends "base.html" %}
+{% block title %}Rolecraft — Dynamic Resume Generator{% endblock %}
+
+{% block content %}
+<header class="hero">
+  <div class="pattern-dots" aria-hidden="true"></div>
+  <div class="container container-wide">
+    <div class="hero-grid">
+      <div class="hero-content">
+        <span class="badge badge-pink mb-xs">Neubrutalism.com System</span>
+        <h1 class="hero-title">BUILD RESUMES<br>THAT HIT HARD.</h1>
+        <p class="hero-subtitle">
+          Live A4 preview, real-time ATS impact scoring, job-description keyword matching, and 3 export-ready PDF templates. Zero fluff.
+        </p>
+        <div class="hero-cta">
+          <a href="#builder" class="btn btn-primary">Start Building &darr;</a>
+          <button type="button" class="btn" id="btn-load-sample-hero">Load Sample Resume</button>
+        </div>
+      </div>
+      <div class="hero-cards" aria-hidden="true">
+        <div class="hero-card">border: 3px solid #000;</div>
+        <div class="hero-card">ats-score: 94/100 live;</div>
+        <div class="hero-card">export: A4 crisp PDF;</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track">
+    <div class="marquee-content">
+      <span>Live Preview</span><span class="marquee-dot"></span>
+      <span>ATS Score Audit</span><span class="marquee-dot"></span>
+      <span>JD Keyword Match</span><span class="marquee-dot"></span>
+      <span>3 PDF Templates</span><span class="marquee-dot"></span>
+      <span>Auto-Saved Draft</span><span class="marquee-dot"></span>
+      <span>Zero Blur</span><span class="marquee-dot"></span>
+      <span>Job Board Match</span><span class="marquee-dot"></span>
+    </div>
+    <div class="marquee-content">
+      <span>Live Preview</span><span class="marquee-dot"></span>
+      <span>ATS Score Audit</span><span class="marquee-dot"></span>
+      <span>JD Keyword Match</span><span class="marquee-dot"></span>
+      <span>3 PDF Templates</span><span class="marquee-dot"></span>
+      <span>Auto-Saved Draft</span><span class="marquee-dot"></span>
+      <span>Zero Blur</span><span class="marquee-dot"></span>
+      <span>Job Board Match</span><span class="marquee-dot"></span>
+    </div>
+  </div>
+</div>
+
+<section id="builder" class="studio-wrap">
+  <div class="container container-wide">
+    <div class="studio-toolbar no-print">
+      <div class="studio-toolbar-left">
+        <span class="badge badge-yellow" id="draft-status">Draft: Auto-save On</span>
+        <span class="text-sm text-muted">Changes appear instantly in the live preview.</span>
+      </div>
+      <div class="studio-toolbar-right">
+        <button type="button" class="btn btn-sm btn-blue" id="btn-load-sample">Load Sample</button>
+        <button type="button" class="btn btn-sm btn-pink" id="btn-clear-draft">Clear Draft</button>
+      </div>
+    </div>
+
+    <div class="studio-grid">
+      <!-- LEFT COLUMN: STRUCTURED FORM -->
+      <div class="studio-form-col">
+        <form id="resume-form" method="POST" action="/" aria-labelledby="builder-heading" novalidate>
+          <h2 id="builder-heading" class="visually-hidden">Resume Builder Form</h2>
+          <input type="hidden" name="experience_json" id="experience_json">
+          <input type="hidden" name="education_json" id="education_json">
+          <input type="hidden" name="projects_json" id="projects_json">
+          <input type="hidden" name="experience" id="experience_fallback">
+          <input type="hidden" name="education" id="education_fallback">
+          <input type="hidden" name="projects" id="projects_fallback">
+          <input type="hidden" name="skills" id="skills_hidden">
+
+          <!-- 01: TEMPLATE & ACCENT -->
+          <div class="card mb-md" id="template-section">
+            <div class="card-header">
+              <div>
+                <span class="section-label" style="margin-bottom:0.25rem;">01 &mdash; Style</span>
+                <div class="card-title">Template &amp; Accent Color</div>
+              </div>
+              <span class="badge badge-green">7 Layouts &bull; 6 ATS-Safe</span>
+            </div>
+
+            <fieldset class="nb-fieldset mb-sm">
+              <legend>Choose Resume Template</legend>
+              <div class="template-picker template-picker-ats">
+                <label class="template-option">
+                  <input type="radio" name="template" value="executive">
+                  <span class="template-card">
+                    <span class="template-mini" aria-hidden="true">
+                      <span class="template-mini-lines" style="padding:3px;">
+                        <span style="height:6px; width:56%; margin:0 auto;"></span>
+                        <span style="height:2px; background:#999;"></span>
+                        <span></span>
+                        <span></span>
+                      </span>
+                    </span>
+                    <span class="template-name">Executive ATS</span>
+                    <span class="template-desc">Classic Serif &bull; ATS</span>
+                  </span>
+                </label>
+
+                <label class="template-option">
+                  <input type="radio" name="template" value="minimal">
+                  <span class="template-card">
+                    <span class="template-mini" aria-hidden="true">
+                      <span class="template-mini-lines" style="padding:3px;">
+                        <span style="height:6px; width:46%;"></span>
+                        <span style="height:1px; background:#ccc;"></span>
+                        <span style="background:#555;"></span>
+                        <span style="width:72%; background:#aaa;"></span>
+                      </span>
+                    </span>
+                    <span class="template-name">Minimal ATS</span>
+                    <span class="template-desc">Swiss Clean &bull; ATS</span>
+                  </span>
+                </label>
+
+                <label class="template-option">
+                  <input type="radio" name="template" value="compact">
+                  <span class="template-card">
+                    <span class="template-mini" aria-hidden="true">
+                      <span class="template-mini-lines" style="padding:2px; gap:2px;">
+                        <span style="height:5px; width:45%;"></span>
+                        <span style="height:4px; background:#e5e5e5; border-left:2px solid #000;"></span>
+                        <span style="height:3px;"></span>
+                        <span style="height:4px; background:#e5e5e5; border-left:2px solid #000;"></span>
+                        <span style="height:3px; width:80%;"></span>
+                      </span>
+                    </span>
+                    <span class="template-name">Compact ATS</span>
+                    <span class="template-desc">1-Page Dense &bull; ATS</span>
+                  </span>
+                </label>
+
+                <label class="template-option">
+                  <input type="radio" name="template" value="technical">
+                  <span class="template-card">
+                    <span class="template-mini" aria-hidden="true">
+                      <span class="template-mini-lines" style="padding:3px; border-left:4px solid var(--accent, #74B9FF);">
+                        <span style="height:6px; width:55%;"></span>
+                        <span style="height:5px; background:#e2e8f0;"></span>
+                        <span style="height:3px;"></span>
+                        <span style="height:3px; width:75%;"></span>
+                      </span>
+                    </span>
+                    <span class="template-name">Technical ATS</span>
+                    <span class="template-desc">SWE / Tech &bull; ATS</span>
+                  </span>
+                </label>
+
+                <label class="template-option">
+                  <input type="radio" name="template" value="academic">
+                  <span class="template-card">
+                    <span class="template-mini" aria-hidden="true">
+                      <span class="template-mini-lines" style="padding:3px;">
+                        <span style="height:5px; width:50%; margin:0 auto;"></span>
+                        <span style="height:3px; background:transparent; border-top:1px solid #000; border-bottom:1px solid #000;"></span>
+                        <span style="height:3px;"></span>
+                        <span style="height:3px; width:68%;"></span>
+                      </span>
+                    </span>
+                    <span class="template-name">Academic ATS</span>
+                    <span class="template-desc">Scholarly CV &bull; ATS</span>
+                  </span>
+                </label>
+
+                <label class="template-option">
+                  <input type="radio" name="template" value="neubrutalist" checked>
+                  <span class="template-card">
+                    <span class="template-mini" aria-hidden="true">
+                      <span class="template-mini-bar"></span>
+                      <span class="template-mini-lines"><span></span><span></span></span>
+                    </span>
+                    <span class="template-name">Neubrutalist</span>
+                    <span class="template-desc">Bold &amp; Creative</span>
+                  </span>
+                </label>
+
+                <label class="template-option">
+                  <input type="radio" name="template" value="modern">
+                  <span class="template-card">
+                    <span class="template-mini template-mini-split" aria-hidden="true">
+                      <span class="mini-side"></span>
+                      <span class="mini-main"><span></span><span></span><span></span></span>
+                    </span>
+                    <span class="template-name">Modern Split</span>
+                    <span class="template-desc">Two-Column Sidebar</span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset class="nb-fieldset">
+              <legend>Accent Palette (for Neubrutalist &amp; Modern Split)</legend>
+              <div class="accent-picker">
+                {% for key, opt in accent_options.items() %}
+                <label class="accent-swatch" title="{{ opt.label }}">
+                  <input type="radio" name="accent" value="{{ key }}" data-hex="{{ opt.hex }}" {% if key == 'yellow' %}checked{% endif %}>
+                  <span class="accent-dot" style="background: {{ opt.hex }};" aria-hidden="true">&#10003;</span>
+                  <span class="visually-hidden">{{ opt.label }}</span>
+                </label>
+                {% endfor %}
+              </div>
+            </fieldset>
+          </div>
+
+          <!-- 02: PERSONAL DETAILS -->
+          <div class="card mb-md">
+            <div class="card-header">
+              <div>
+                <span class="section-label" style="margin-bottom:0.25rem;">02 &mdash; Identity</span>
+                <div class="card-title">Personal Details &amp; Links</div>
+              </div>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label class="nb-label" for="name">Full Name <span class="req" aria-hidden="true">*</span></label>
+                <input class="nb-input" type="text" id="name" name="name" required autocomplete="name" enterkeyhint="next" placeholder="Rohith" data-error="name-error">
+                <div id="name-error" class="error-msg"><span role="img" aria-label="Error">&#10060;</span> Enter your full name.</div>
+              </div>
+              <div class="field">
+                <label class="nb-label" for="title">Target Headline / Role</label>
+                <input class="nb-input" type="text" id="title" name="title" autocomplete="organization-title" enterkeyhint="next" placeholder="Full-Stack Software Engineer">
+              </div>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label class="nb-label" for="email">Email <span class="req" aria-hidden="true">*</span></label>
+                <span id="email-hint" class="hint">Format: you@example.com</span>
+                <input class="nb-input" type="email" id="email" name="email" required autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="rohith@example.com" aria-describedby="email-hint" data-error="email-error">
+                <div id="email-error" class="error-msg"><span role="img" aria-label="Error">&#10060;</span> Enter a valid email address like you@example.com.</div>
+              </div>
+              <div class="field">
+                <label class="nb-label" for="phone">Phone <span class="req" aria-hidden="true">*</span></label>
+                <input class="nb-input" type="tel" id="phone" name="phone" required autocomplete="tel" inputmode="tel" enterkeyhint="next" placeholder="+91 98765 43210" data-error="phone-error">
+                <div id="phone-error" class="error-msg"><span role="img" aria-label="Error">&#10060;</span> Enter a reachable phone number.</div>
+              </div>
+            </div>
+
+            <div class="field-grid-2">
+              <div class="field">
+                <label class="nb-label" for="location">Location</label>
+                <input class="nb-input" type="text" id="location" name="location" autocomplete="address-level2" placeholder="Bengaluru, India">
+              </div>
+              <div class="field">
+                <label class="nb-label" for="linkedin">LinkedIn URL</label>
+                <input class="nb-input" type="text" id="linkedin" name="linkedin" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="linkedin.com/in/rohith">
+              </div>
+            </div>
+
+            <div class="field">
+              <label class="nb-label" for="portfolio">GitHub / Portfolio</label>
+              <input class="nb-input" type="text" id="portfolio" name="portfolio" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="github.com/rohith">
+            </div>
+          </div>
+
+          <!-- 03: SUMMARY -->
+          <div class="card mb-md">
+            <div class="card-header">
+              <div>
+                <span class="section-label" style="margin-bottom:0.25rem;">03 &mdash; Pitch</span>
+                <div class="card-title">Professional Summary</div>
+              </div>
+              <span class="badge" id="summary-word-count">0 words</span>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label class="nb-label" for="summary">Summary</label>
+              <span id="summary-hint" class="hint">Aim for 20&ndash;90 words: role, years of experience, top stack, and 1 measurable win.</span>
+              <textarea class="nb-textarea" id="summary" name="summary" rows="3" aria-describedby="summary-hint" placeholder="Full-stack engineer with 3+ years building Flask & React web apps serving 50k+ users..."></textarea>
+            </div>
+          </div>
+
+          <!-- 04: EXPERIENCE -->
+          <div class="card mb-md">
+            <div class="card-header">
+              <div>
+                <span class="section-label" style="margin-bottom:0.25rem;">04 &mdash; Track Record</span>
+                <div class="card-title">Experience</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-yellow" id="add-experience">+ Add Role</button>
+            </div>
+            <p class="hint mb-sm">Put one achievement per line. Start with an action verb (Built, Led, Reduced) and add numbers (%, $, users).</p>
+            <div class="entry-list" id="experience-list"></div>
+          </div>
+
+          <!-- 05: EDUCATION -->
+          <div class="card mb-md">
+            <div class="card-header">
+              <div>
+                <span class="section-label" style="margin-bottom:0.25rem;">05 &mdash; Academics</span>
+                <div class="card-title">Education</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-blue" id="add-education">+ Add Degree</button>
+            </div>
+            <div class="entry-list" id="education-list"></div>
+          </div>
+
+          <!-- 06: PROJECTS -->
+          <div class="card mb-md">
+            <div class="card-header">
+              <div>
+                <span class="section-label" style="margin-bottom:0.25rem;">06 &mdash; Proof</span>
+                <div class="card-title">Projects</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-purple" id="add-project">+ Add Project</button>
+            </div>
+            <div class="entry-list" id="project-list"></div>
+          </div>
+
+          <!-- 07: SKILLS -->
+          <div class="card mb-md">
+            <div class="card-header">
+              <div>
+                <span class="section-label" style="margin-bottom:0.25rem;">07 &mdash; Stack</span>
+                <div class="card-title">Skills</div>
+              </div>
+              <span class="badge" id="skills-count-badge">0 skills</span>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label class="nb-label" for="skill-input">Add Skill</label>
+              <span id="skills-hint" class="hint">Type a skill (or comma-separated list) and press Enter or click Add.</span>
+              <div class="skill-input-row">
+                <input class="nb-input" type="text" id="skill-input" aria-describedby="skills-hint" placeholder="e.g. Python, React, Docker, SQL">
+                <button type="button" class="btn btn-yellow" id="btn-add-skill">Add</button>
+              </div>
+              <div class="skill-tags-wrap" id="skill-tags" aria-label="Selected skills"></div>
+              <div class="quick-skills">
+                <span class="text-xs font-mono text-muted">Quick add:</span>
+                {% for qs in ['Python', 'JavaScript', 'React', 'Flask', 'SQL', 'Docker', 'AWS', 'Git', 'TypeScript', 'REST API'] %}
+                <button type="button" class="quick-skill-btn" data-add-skill="{{ qs }}">+ {{ qs }}</button>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+
+          <!-- 08: OPTIONAL EXTRAS -->
+          <details class="nb-details mb-md">
+            <summary>08 &mdash; Certifications &amp; Languages (Optional)</summary>
+            <div class="nb-details-body">
+              <div class="field">
+                <label class="nb-label" for="certifications">Certifications</label>
+                <span class="hint">One certification per line.</span>
+                <textarea class="nb-textarea" id="certifications" name="certifications" rows="2" placeholder="AWS Certified Cloud Practitioner (2025)"></textarea>
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label class="nb-label" for="languages">Languages</label>
+                <span class="hint">Comma-separated.</span>
+                <input class="nb-input" type="text" id="languages" name="languages" placeholder="English (Fluent), Hindi (Native)">
+              </div>
+            </div>
+          </details>
+
+          <!-- 09: TARGET JD MATCH -->
+          <details class="nb-details mb-md" id="jd-section" open>
+            <summary>09 &mdash; Target Job Description (ATS Keyword Match)</summary>
+            <div class="nb-details-body">
+              <div class="field" style="margin-bottom:0.75rem;">
+                <label class="nb-label" for="job_description">Paste a Job Description</label>
+                <span class="hint">We'll extract requirements, compare 5 skill buckets against your profile, and let you generate an optimized, factually-grounded resume version without overwriting your master profile.</span>
+                <textarea class="nb-textarea" id="job_description" name="job_description" rows="4" placeholder="Paste requirements like: Looking for a Python/Flask engineer with React, PostgreSQL, Docker, AWS, CI/CD, and REST API experience..."></textarea>
+              </div>
+              <div class="action-bar">
+                <button type="button" class="btn btn-sm btn-blue" id="btn-analyze-jd">Analyze JD &amp; Match</button>
+                <button type="button" class="btn btn-sm btn-green" id="btn-optimize-jd">Optimize Resume for JD</button>
+                <button type="button" class="btn btn-sm" id="btn-restore-master" hidden>Restore Master Profile</button>
+                <span class="badge" id="ai-mode-badge">{{ 'AI: ' + ai_status.provider if ai_status and ai_status.configured else 'Engine: Local Heuristic' }}</span>
+              </div>
+              <div id="jd-intelligence-report" class="intel-panel" hidden></div>
+            </div>
+          </details>
+
+          <!-- 10: SAVED VERSIONS & MASTER PROFILE -->
+          <details class="nb-details mb-md" id="versions-section">
+            <summary>10 &mdash; Saved Resume Versions &amp; Master Profile</summary>
+            <div class="nb-details-body">
+              <p class="hint mb-sm">Your master profile stays untouched when you optimize for different job descriptions. Save targeted versions (SDE, Full-Stack, AI/ML, Data Analyst) independently.</p>
+              <div class="skill-input-row mb-sm">
+                <input class="nb-input" type="text" id="version-name-input" placeholder="Version name (e.g. Backend Engineer - Acme)">
+                <button type="button" class="btn btn-sm btn-yellow" id="btn-save-version">Save Version</button>
+              </div>
+              <div class="action-bar mb-sm">
+                <button type="button" class="btn btn-sm" id="btn-save-master">Save Master Profile to DB</button>
+                <button type="button" class="btn btn-sm" id="btn-load-master">Load Master from DB</button>
+              </div>
+              <div id="version-list" class="version-list">
+                <span class="hint">No saved versions yet.</span>
+              </div>
+            </div>
+          </details>
+
+          <!-- ACTION BAR -->
+          <div class="card" style="background: var(--yellow-light);">
+            <div class="action-grid-2">
+              <button type="submit" class="btn btn-primary" formaction="/">Full Preview &amp; Export</button>
+              <button type="submit" class="btn btn-green" formaction="/generate_pdf">Download A4 PDF</button>
+              <button type="submit" class="btn btn-yellow" formaction="/generate_docx">Download DOCX</button>
+              <button type="submit" class="btn btn-blue" formaction="/analyze_and_match">Match Jobs &rarr;</button>
+            </div>
+            <p class="hint mt-xs">Tip: Use <strong>Full Preview &amp; Export</strong> for a distraction-free sheet, ATS-friendly DOCX, and browser Print-to-PDF fallback.</p>
+          </div>
+        </form>
+      </div>
+
+      <!-- RIGHT COLUMN: STICKY LIVE PREVIEW + EFFECTIVENESS PANEL -->
+      <aside class="studio-preview-col" aria-label="Live preview and resume score">
+        <!-- LIVE EFFECTIVENESS PANEL -->
+        <div class="card score-panel">
+          <div class="score-header">
+            <div class="score-box is-low" id="score-box">
+              <span class="score-num" id="score-num">0</span>
+              <span class="score-max">/ 100</span>
+            </div>
+            <div style="flex:1;">
+              <div class="flex flex-between items-center">
+                <strong style="font-family:var(--font-heading); font-size:1.05rem;">Resume Effectiveness</strong>
+                <span class="badge" id="score-label">Needs Punch</span>
+              </div>
+              <div class="score-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="score-bar-role">
+                <div class="score-bar-fill is-low" id="score-bar-fill"></div>
+              </div>
+              <div class="text-xs font-mono text-muted mt-xs" id="score-stats">0 skills &bull; 0 metrics &bull; 0 yrs exp</div>
+            </div>
+          </div>
+
+          <div id="jd-match-box" hidden style="border-top: var(--border-thin); padding-top: 0.7rem; margin-top: 0.5rem;">
+            <div class="flex flex-between items-center">
+              <span class="font-mono text-xs" style="font-weight:700;">JD KEYWORD MATCH</span>
+              <span class="badge badge-blue" id="jd-match-pct">0%</span>
+            </div>
+            <div id="jd-matched-wrap" class="mt-xs"></div>
+            <div id="jd-missing-wrap" class="mt-xs"></div>
+          </div>
+
+          <ul class="tips-list" id="score-tips"></ul>
+
+          <details style="margin-top:0.65rem; border-top:var(--border-thin); padding-top:0.5rem;" id="ats-breakdown-details">
+            <summary class="font-mono text-xs" style="font-weight:700; cursor:pointer;">ATS Compatibility Breakdown (6 Weights = 100%)</summary>
+            <div class="ats-dim-list" id="ats-breakdown-list"></div>
+            <p class="hint mt-xs">Internal heuristic estimate &mdash; not a guaranteed score from any ATS vendor.</p>
+          </details>
+        </div>
+
+        <!-- LIVE RESUME PAPER PREVIEW -->
+        <div>
+          <div class="flex flex-between items-center mb-xs">
+            <span class="section-label" style="margin:0;">Live A4 Preview</span>
+            <button type="button" class="btn btn-xs no-print" id="btn-print-preview">Print / Save PDF</button>
+          </div>
+          <div class="preview-frame">
+            <div class="resume-paper rp-neubrutalist" id="live-preview"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='builder.js') }}" defer></script>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Job Results for {{ skills }} | Rolecraft{% endblock %}
+
+{% block content %}
+<header class="hero" style="background: var(--blue);">
+  <div class="pattern-dots" aria-hidden="true"></div>
+  <div class="container container-wide">
+    <div class="hero-content">
+      <span class="badge badge-yellow mb-xs">Direct Skill Search</span>
+      <h1 class="hero-title" style="font-size: clamp(2rem, 4.5vw, 3rem);">JOB RESULTS</h1>
+      <p class="hero-subtitle">Showing listings and search links for <strong>{{ skills }}</strong> in <strong>{{ location }}</strong>.</p>
+      <a href="{{ url_for('index') }}" class="btn btn-primary">&larr; Back to Resume Generator</a>
+    </div>
+  </div>
+</header>
+
+<section style="padding: 2rem 0 3.5rem;">
+  <div class="container container-wide">
+    {% for skill, jobs in results.items() %}
+    <div class="card mb-md">
+      <div class="card-header">
+        <div class="card-title">{{ skill }}</div>
+        <span class="badge badge-yellow">{{ jobs|length }} Results</span>
+      </div>
+      <div class="jobs-grid">
+        {% for job in jobs %}
+        <article class="job-card" style="box-shadow: var(--shadow-sm);">
+          <div class="job-title">{{ job.title }}</div>
+          <div class="job-meta">{{ job.company }} &bull; {{ job.location }}</div>
+          <div class="job-links">
+            <a href="{{ job.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-green">Open &nearr;</a>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

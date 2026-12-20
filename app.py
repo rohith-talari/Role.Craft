@@ -1,4 +1,5 @@
 import json
+import os
 import re
 from flask import Flask, jsonify, make_response, render_template, request
 
@@ -21,7 +22,12 @@ from services.resume_parser_service import ResumeParserService, ResumeParseError
 from services.resume_audit_service import ResumeAuditService
 from services.audit_report_service import AuditReportService
 
-app = Flask(__name__)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+app = Flask(
+    __name__,
+    template_folder=os.path.join(BASE_DIR, "templates"),
+    static_folder=os.path.join(BASE_DIR, "static"),
+)
 
 # Initialize SQLite tables on startup (idempotent, non-destructive)
 init_db()

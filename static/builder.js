@@ -22,7 +22,7 @@
     name: 'Rohith',
     title: 'Student Software Engineer (AIML)',
     email: 'rohith@example.com',
-    phone: '+91 9440156027',
+    phone: '+91 9876543210',
     location: 'Hyderabad, Telangana',
     linkedin: 'linkedin.com/in/rohith',
     portfolio: 'github.com/rohith',
@@ -34,8 +34,8 @@
       'Google Colab', 'MS Office',
       'Problem-Solving', 'Communication', 'Fast Learning', 'Analytical Thinking'
     ],
-    certifications: 'Foundations of Computer Science (Coursera)\nIntroduction to Programming with MATLAB (Coursera)\nMicrosoft Explore Series (Microsoft): AI for All, AI Basics, Generative AI, Responsible AI\nMicrosoft 365 Copilot (Microsoft): Get Started with Copilot Chat, Work Smarter with Copilot Chat, Write Effective Prompts',
-    languages: 'English (Fluent), Hindi (Native)',
+    certifications: 'AWS Certified Machine Learning – Specialty (Sample)\nDeepLearning.AI Machine Learning Specialization (Coursera)\nGoogle Cloud Professional Data Engineer Certificate (Sample)\nTensorFlow Developer Certificate (DeepLearning.AI)',
+    languages: 'English (Fluent), Hindi (Conversational), Telugu (Native)',
     job_description: 'Seeking a Software Engineer Intern / Junior AI-ML Developer with skills in Python, C++, DSA, Machine Learning, Data Preprocessing, Model Evaluation, SQL, and Git.',
     experience: [
       {
@@ -63,16 +63,22 @@
     ],
     projects: [
       {
-        name: 'Smart Study Notes Classifier',
-        tech: 'Python, Google Colab, Scikit-learn',
-        link: 'github.com/rohith/notes-classifier',
-        highlights: 'Built a text preprocessing and classification notebook that organizes lecture notes by topic using foundational ML techniques.\nEvaluated model precision and recall across sample student document sets.'
+        name: 'Distributed Log Anomaly Detection Engine',
+        tech: 'Python, PyTorch, Apache Kafka, FastAPI, Docker',
+        link: 'github.com/rohith/log-anomaly-engine',
+        highlights: 'Architected a real-time streaming pipeline ingesting 100k+ structured service logs per minute to detect anomalous latency spikes using an autoencoder model.\nContainerized inference APIs with FastAPI and Docker, cutting incident triage time by 45% across simulated microservice workloads.'
       },
       {
-        name: 'CPU Scheduling Simulator',
-        tech: 'C++, Python, Algorithm Design',
-        link: 'github.com/rohith/cpu-scheduler-sim',
-        highlights: 'Implemented FCFS, SJF, Priority, and Round Robin scheduling algorithms to compare average waiting and turnaround times.\nGenerated clean tabular summaries for OS coursework demonstrations.'
+        name: 'Adaptive RAG Research Copilot',
+        tech: 'Python, LangChain, PostgreSQL (pgvector), React, TypeScript',
+        link: 'github.com/rohith/rag-research-copilot',
+        highlights: 'Built a hybrid retrieval-augmented generation assistant combining BM25 lexical search with dense vector embeddings for cited answers over technical PDFs.\nImplemented automated evaluation suites tracking faithfulness and recall@k across 500+ benchmark queries.'
+      },
+      {
+        name: 'Autonomous Traffic Flow Optimizer',
+        tech: 'C++, Python, Reinforcement Learning, OpenCV',
+        link: 'github.com/rohith/traffic-flow-rl',
+        highlights: 'Designed a multi-agent reinforcement learning simulation that dynamically tunes intersection signal timing based on computer-vision vehicle density estimates.\nReduced average simulated intersection wait times by 28% compared with fixed-cycle baseline controllers.'
       }
     ]
   };
@@ -543,7 +549,7 @@
         if (!res) return;
         renderAnalysis(res);
       })
-      .catch(function () {});
+      .catch(function () { });
   }
 
   function renderAnalysis(res) {
@@ -641,7 +647,7 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       var ds = document.getElementById('draft-status');
       if (ds) ds.textContent = 'Draft Saved';
-    } catch (e) {}
+    } catch (e) { }
   }
 
   function applyState(data) {
@@ -770,7 +776,7 @@
   }
 
   document.getElementById('btn-clear-draft').addEventListener('click', function () {
-    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { }
     applyState({ template: 'neubrutalist', accent: 'yellow', skills: [], experience: [{}], education: [{}], projects: [{}] });
     updateAll();
     document.getElementById('draft-status').textContent = 'Draft Cleared';
@@ -916,7 +922,7 @@
           versionListEl.append(row);
         });
       })
-      .catch(function () {});
+      .catch(function () { });
   }
 
   var btnAnalyzeJd = document.getElementById('btn-analyze-jd');
@@ -1083,7 +1089,7 @@
   try {
     var raw = localStorage.getItem(STORAGE_KEY);
     if (raw) restored = JSON.parse(raw);
-  } catch (e) {}
+  } catch (e) { }
 
   if (restored && typeof restored === 'object') {
     applyState(restored);

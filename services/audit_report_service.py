@@ -134,10 +134,16 @@ class AuditReportService:
     def link_optimized_version(report_id, version_id, user_id=None):
         init_db()
         with get_connection() as conn:
-            conn.execute(
-                "UPDATE audit_reports SET optimized_version_id = ? WHERE id = ?",
-                (int(version_id), int(report_id)),
-            )
+            if user_id:
+                conn.execute(
+                    "UPDATE audit_reports SET optimized_version_id = ? WHERE id = ? AND user_id = ?",
+                    (int(version_id), int(report_id), int(user_id)),
+                )
+            else:
+                conn.execute(
+                    "UPDATE audit_reports SET optimized_version_id = ? WHERE id = ? AND user_id IS NULL",
+                    (int(version_id), int(report_id)),
+                )
             conn.commit()
         return AuditReportService.get_report(report_id, user_id=user_id)
 

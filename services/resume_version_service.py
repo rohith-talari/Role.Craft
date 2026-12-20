@@ -135,23 +135,43 @@ class ResumeVersionService:
             return None
         now = datetime.now(timezone.utc).isoformat()
         with get_connection() as conn:
-            conn.execute(
-                """
-                UPDATE resume_versions
-                SET version_name = ?,
-                    content_json = ?,
-                    ats_report_json = ?,
-                    updated_at = ?
-                WHERE id = ?
-                """,
-                (
-                    (version_name or existing["version_name"]).strip()[:120],
-                    json.dumps(content if content is not None else existing["content"]),
-                    json.dumps(ats_report if ats_report is not None else existing["ats_report"]),
-                    now,
-                    int(version_id),
-                ),
-            )
+            if user_id:
+                conn.execute(
+                    """
+                    UPDATE resume_versions
+                    SET version_name = ?,
+                        content_json = ?,
+                        ats_report_json = ?,
+                        updated_at = ?
+                    WHERE id = ? AND user_id = ?
+                    """,
+                    (
+                        (version_name or existing["version_name"]).strip()[:120],
+                        json.dumps(content if content is not None else existing["content"]),
+                        json.dumps(ats_report if ats_report is not None else existing["ats_report"]),
+                        now,
+                        int(version_id),
+                        int(user_id),
+                    ),
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE resume_versions
+                    SET version_name = ?,
+                        content_json = ?,
+                        ats_report_json = ?,
+                        updated_at = ?
+                    WHERE id = ? AND user_id IS NULL
+                    """,
+                    (
+                        (version_name or existing["version_name"]).strip()[:120],
+                        json.dumps(content if content is not None else existing["content"]),
+                        json.dumps(ats_report if ats_report is not None else existing["ats_report"]),
+                        now,
+                        int(version_id),
+                    ),
+                )
             conn.commit()
         return ResumeVersionService.get_version(version_id, user_id=user_id)
 

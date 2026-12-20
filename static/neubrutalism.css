@@ -198,8 +198,11 @@ body {
   background: var(--bg);
   transition: background-color 0.2s ease, color 0.2s ease;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -1992,4 +1995,398 @@ details.nb-details[open] > summary::after {
   color: var(--text-muted);
 }
 .kw-sem { background: var(--yellow-light); color: var(--text); }
+
+/* ============================================================
+   HIGH-END MOBILE & iOS SAFARI ENHANCEMENTS
+   Safe-area insets, zero auto-zoom, crisp nav drawer, touch dock
+   ============================================================ */
+button,
+a,
+summary,
+.btn,
+.theme-toggle,
+.mobile-menu-toggle,
+.quick-skill-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-menu-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 0.75rem;
+  background: var(--yellow);
+  color: var(--black);
+  border: var(--border-thin);
+  box-shadow: var(--shadow-sm);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.mobile-menu-toggle:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+/* Mobile Floating Quick-Jump Dock (hidden on desktop) */
+.mobile-dock {
+  display: none;
+}
+
+/* Momentum scrolling & safe areas */
+.preview-frame {
+  -webkit-overflow-scrolling: touch;
+}
+
+.nav {
+  padding-top: max(0.65rem, env(safe-area-inset-top));
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.footer {
+  padding-bottom: max(2rem, calc(1.5rem + env(safe-area-inset-bottom)));
+}
+
+.toast-container {
+  bottom: max(1.25rem, calc(0.75rem + env(safe-area-inset-bottom)));
+  right: max(1.25rem, env(safe-area-inset-right));
+  left: auto;
+}
+
+/* Apple HIG comfortable touch targets on touch devices */
+@media (pointer: coarse) {
+  .nb-input,
+  .nb-textarea,
+  .nb-select {
+    font-size: max(16px, 1rem);
+    min-height: 48px;
+  }
+  .btn {
+    min-height: 46px;
+  }
+  .btn-sm {
+    min-height: 42px;
+    padding: 0.55rem 0.9rem;
+  }
+  .btn-xs {
+    min-height: 36px;
+    padding: 0.4rem 0.65rem;
+  }
+  .accent-dot {
+    width: 44px;
+    height: 44px;
+  }
+  .quick-skill-btn {
+    min-height: 36px;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.74rem;
+  }
+  .skill-chip {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.78rem;
+  }
+  .skill-chip button {
+    min-width: 24px;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+}
+
+/* Tablet & Mobile Navigation Drawer + Quick-Jump Dock */
+@media (max-width: 768px) {
+  .mobile-menu-toggle {
+    display: inline-flex;
+  }
+
+  .nav-links {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    background: var(--surface);
+    border-top: var(--border-thin);
+    border-bottom: var(--border-thick);
+    box-shadow: 0 8px 0 0 rgba(0, 0, 0, 0.25);
+    padding: 0.35rem 0;
+    z-index: 999;
+  }
+
+  .nav-links.is-open {
+    display: flex;
+  }
+
+  .nav-links li {
+    width: 100%;
+  }
+
+  .nav-links a {
+    padding: 0.9rem 1.25rem;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    font-size: 1rem;
+    border: none;
+    border-bottom: 1.5px solid var(--ink);
+    box-shadow: none;
+  }
+
+  .nav-links li:last-child a {
+    border-bottom: none;
+  }
+
+  .nav-links a:hover,
+  .nav-links a.active {
+    background: var(--yellow);
+    color: var(--black);
+    border-color: var(--ink);
+    box-shadow: none;
+  }
+
+  /* Leave room for floating mobile dock */
+  body.has-mobile-dock {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+
+  .mobile-dock {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 0.45rem;
+    position: fixed;
+    left: 0.65rem;
+    right: 0.65rem;
+    bottom: max(0.6rem, env(safe-area-inset-bottom));
+    z-index: 1200;
+    padding: 0.45rem;
+    background: var(--surface);
+    border: var(--border);
+    box-shadow: var(--shadow);
+  }
+
+  .mobile-dock a,
+  .mobile-dock button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 0.35rem 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    text-decoration: none;
+    background: var(--surface-2);
+    color: var(--text);
+    border: 2px solid var(--ink);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .mobile-dock a.is-primary,
+  .mobile-dock button.is-primary {
+    background: var(--yellow);
+    color: var(--black);
+    border-color: var(--black);
+  }
+
+  .mobile-dock a:active,
+  .mobile-dock button:active {
+    transform: translate(1px, 1px);
+  }
+
+  .toast-container {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    left: 0.75rem;
+    right: 0.75rem;
+    max-width: none;
+  }
+}
+
+/* Phone-size typography, spacing, and crisp single-screen usability */
+@media (max-width: 640px) {
+  .container {
+    padding-left: max(0.85rem, env(safe-area-inset-left));
+    padding-right: max(0.85rem, env(safe-area-inset-right));
+  }
+
+  .hero {
+    padding: 1.5rem 0;
+  }
+
+  .hero-title {
+    font-size: clamp(1.85rem, 9.5vw, 2.6rem);
+    line-height: 0.98;
+  }
+
+  .hero-subtitle {
+    font-size: 0.95rem;
+    margin-bottom: 1rem;
+  }
+
+  .hero-cta {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+  }
+
+  .hero-cta .btn {
+    width: 100%;
+  }
+
+  .marquee-content {
+    font-size: 0.74rem;
+    gap: 1.25rem;
+    padding-right: 1.25rem;
+  }
+
+  .studio-wrap {
+    padding: 1.15rem 0 2rem;
+  }
+
+  .studio-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+  }
+
+  .studio-toolbar-left,
+  .studio-toolbar-right {
+    justify-content: space-between;
+  }
+
+  .studio-toolbar-right .btn {
+    flex: 1;
+  }
+
+  .card {
+    padding: 1rem;
+    box-shadow: 4px 4px 0 0 var(--ink);
+  }
+
+  .card-header {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .template-picker-ats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .skill-input-row {
+    flex-direction: column;
+  }
+
+  .skill-input-row .btn {
+    width: 100%;
+  }
+
+  .action-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .action-bar > .btn,
+  .action-bar > form,
+  .action-bar > form > .btn {
+    width: 100%;
+  }
+
+  .nb-details > summary {
+    padding: 0.85rem 1rem;
+    font-size: 0.95rem;
+  }
+
+  .nb-details-body {
+    padding: 1rem;
+  }
+
+  /* Keep preview paper cleanly scaled & readable on narrow iPhones */
+  .preview-frame {
+    padding: 0.5rem;
+    max-height: 75dvh;
+    box-shadow: 4px 4px 0 0 var(--ink);
+  }
+
+  .resume-paper {
+    font-size: 10px;
+    min-height: 360px;
+    overflow-wrap: anywhere;
+  }
+
+  .rp-neubrutalist .rp-header {
+    padding: 13px 14px;
+  }
+
+  .rp-neubrutalist .rp-name {
+    font-size: 18px;
+  }
+
+  .rp-neubrutalist .rp-body,
+  .rp-executive,
+  .rp-minimal,
+  .rp-technical,
+  .rp-academic {
+    padding: 14px 13px;
+  }
+
+  .rp-modern {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+
+  .rp-modern .rp-side {
+    border-right: none;
+    border-bottom: 3px solid #000;
+  }
+
+  .rp-item-head {
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .rp-item-dates {
+    white-space: normal;
+  }
+
+  .stats-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .version-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .version-item > .flex {
+    justify-content: flex-end;
+  }
+}
+
+@media print {
+  .mobile-dock,
+  .mobile-menu-toggle {
+    display: none !important;
+  }
+  body.has-mobile-dock {
+    padding-bottom: 0 !important;
+  }
+}
 

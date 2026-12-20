@@ -93,7 +93,7 @@
       </div>
 
       <!-- RIGHT COLUMN: DUAL-SCORE RESULTS DASHBOARD -->
-      <div class="studio-preview-col" style="position:static;">
+      <div class="studio-preview-col" id="audit-results-anchor" style="position:static;">
         <div class="card" id="audit-empty-state">
           <div class="card-title mb-xs">Ready to Audit</div>
           <p class="hint">Upload a PDF/DOCX resume or choose a saved resume, optionally paste a target Job Description, and click <strong>Analyze Resume</strong>.</p>
@@ -219,6 +219,13 @@
   <input type="hidden" name="certifications" id="opt_exp_certifications">
   <input type="hidden" name="languages" id="opt_exp_languages">
 </form>
+
+<!-- Mobile Quick-Jump Dock (hidden on desktop) -->
+<nav class="mobile-dock no-print" aria-label="Quick mobile navigation">
+  <a href="#audit-form">Upload</a>
+  <a href="#audit-history-details">History</a>
+  <a href="#audit-results-anchor" class="is-primary">Scores</a>
+</nav>
 {% endblock %}
 
 {% block scripts %}

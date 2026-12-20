@@ -409,7 +409,7 @@
       </div>
 
       <!-- RIGHT COLUMN: STICKY LIVE PREVIEW + EFFECTIVENESS PANEL -->
-      <aside class="studio-preview-col" aria-label="Live preview and resume score">
+      <aside class="studio-preview-col" id="score-panel-anchor" aria-label="Live preview and resume score">
         <!-- LIVE EFFECTIVENESS PANEL -->
         <div class="card score-panel">
           <div class="score-header">
@@ -448,7 +448,7 @@
         </div>
 
         <!-- LIVE RESUME PAPER PREVIEW -->
-        <div>
+        <div id="live-preview-anchor">
           <div class="flex flex-between items-center mb-xs">
             <span class="section-label" style="margin:0;">Live A4 Preview</span>
             <button type="button" class="btn btn-xs no-print" id="btn-print-preview">Print / Save PDF</button>
@@ -461,6 +461,14 @@
     </div>
   </div>
 </section>
+
+<!-- Mobile Quick-Jump Dock (hidden on desktop) -->
+<nav class="mobile-dock no-print" aria-label="Quick mobile navigation">
+  <a href="#builder">Edit</a>
+  <a href="#jd-section">JD Match</a>
+  <a href="#score-panel-anchor">Score</a>
+  <a href="#live-preview-anchor" class="is-primary">Preview</a>
+</nav>
 {% endblock %}
 
 {% block scripts %}

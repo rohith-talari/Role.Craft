@@ -119,4 +119,47 @@
       window.print();
     });
   }
+
+  /* --- Accessible Mobile Navigation Drawer (iOS & Android) --- */
+  var menuBtn = document.getElementById('mobile-menu-toggle');
+  var navLinks = document.getElementById('nav-links');
+
+  function setMenuOpen(open) {
+    if (!menuBtn || !navLinks) return;
+    navLinks.classList.toggle('is-open', open);
+    menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    menuBtn.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
+    menuBtn.textContent = open ? 'CLOSE' : 'MENU';
+  }
+
+  if (menuBtn && navLinks) {
+    menuBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setMenuOpen(!navLinks.classList.contains('is-open'));
+    });
+
+    navLinks.querySelectorAll('a').forEach(function (link) {
+      link.addEventListener('click', function () {
+        setMenuOpen(false);
+      });
+    });
+
+    document.addEventListener('click', function (e) {
+      if (navLinks.classList.contains('is-open') && !navLinks.contains(e.target) && !menuBtn.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && navLinks.classList.contains('is-open')) {
+        setMenuOpen(false);
+        menuBtn.focus();
+      }
+    });
+  }
+
+  /* --- Mark body when a mobile bottom dock exists --- */
+  if (document.querySelector('.mobile-dock')) {
+    document.body.classList.add('has-mobile-dock');
+  }
 })();

@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Rolecraft">
   <meta name="color-scheme" content="light dark">
   <script>
     (function () {
@@ -34,7 +39,7 @@
       <a href="{{ url_for('index') }}" class="nav-logo">
         ROLE<span class="nav-logo-dot">.</span>CRAFT
       </a>
-      <ul class="nav-links" role="list">
+      <ul class="nav-links" id="nav-links" role="list">
         <li><a href="{{ url_for('index') }}" {% if request.path == '/' and request.method == 'GET' %}class="active"{% endif %}>Builder</a></li>
         <li><a href="{{ url_for('index') }}#template-section">Templates</a></li>
         <li><a href="{{ url_for('index') }}#jd-section">JD Match</a></li>
@@ -45,6 +50,7 @@
           <span class="theme-icon-dark" aria-hidden="true">&#9790;</span>
           <span class="theme-icon-light" aria-hidden="true">&#9728;</span>
         </button>
+        <button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="nav-links">MENU</button>
       </div>
     </div>
   </nav>

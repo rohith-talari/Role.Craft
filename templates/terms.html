@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Terms of Service | Rolecraft{% endblock %}
+
+{% block content %}
+<header class="hero">
+  <div class="pattern-dots" aria-hidden="true"></div>
+  <div class="container container-narrow">
+    <div class="hero-content">
+      <span class="badge badge-yellow mb-xs">Legal</span>
+      <h1 class="hero-title" style="font-size: clamp(2rem, 5vw, 3.2rem);">TERMS OF SERVICE</h1>
+      <p class="hero-subtitle">Last updated: December 20, 2026</p>
+    </div>
+  </div>
+</header>
+
+<section class="studio-wrap">
+  <div class="container container-narrow">
+    <div class="card card-lg" style="display:flex; flex-direction:column; gap:1.25rem;">
+      <div>
+        <h2 style="font-size:1.25rem; margin-bottom:0.4rem;">1. Acceptance of Terms</h2>
+        <p>By accessing or using Rolecraft, you agree to these Terms of Service. If you do not agree, please discontinue use of the application.</p>
+      </div>
+
+      <div>
+        <h2 style="font-size:1.25rem; margin-bottom:0.4rem;">2. Use of the Service</h2>
+        <p>Rolecraft provides tools for building resumes, exporting PDF and DOCX files, auditing uploaded resumes, analyzing job descriptions, and discovering external job board search links. You agree to use the service lawfully and not to upload malicious files or abuse automated endpoints.</p>
+      </div>
+
+      <div>
+        <h2 style="font-size:1.25rem; margin-bottom:0.4rem;">3. Accuracy of Resume Content</h2>
+        <p>You retain full ownership and responsibility for the content you enter, upload, optimize, or export. Always review generated or optimized resumes before submitting them to employers to ensure every skill, credential, date, and metric is accurate.</p>
+      </div>
+
+      <div>
+        <h2 style="font-size:1.25rem; margin-bottom:0.4rem;">4. ATS &amp; JD Score Disclaimer</h2>
+        <p>All JD Compatibility Scores, ATS Compatibility Scores, and skill-gap reports are internal heuristic estimates designed to help improve clarity and relevance. They do not guarantee parsing outcomes, interviews, or acceptance by any commercial Applicant Tracking System or employer.</p>
+      </div>
+
+      <div>
+        <h2 style="font-size:1.25rem; margin-bottom:0.4rem;">5. External Links</h2>
+        <p>Job search links redirect to third-party platforms (such as LinkedIn, Indeed, Wellfound, and Glassdoor). Rolecraft is not responsible for the availability, accuracy, or policies of external websites.</p>
+      </div>
+
+      <div>
+        <h2 style="font-size:1.25rem; margin-bottom:0.4rem;">6. Availability &amp; Liability</h2>
+        <p>Rolecraft is provided &ldquo;as is&rdquo; without warranties of any kind. We are not liable for any loss of data, missed opportunities, or damages resulting from use of the service.</p>
+      </div>
+
+      <div>
+        <h2 style="font-size:1.25rem; margin-bottom:0.4rem;">7. Contact</h2>
+        <p>Questions about these terms? Email us at <a href="mailto:talarirohith001@gmail.com?subject=Rolecraft%20Terms%20Inquiry">talarirohith001@gmail.com</a>.</p>
+      </div>
+
+      <div>
+        <a href="{{ url_for('index') }}" class="btn btn-yellow">&larr; Back to Builder</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

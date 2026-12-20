@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Privacy Policy | Rolecraft{% endblock %}
+
+{% block content %}
+<header class="hero" style="background: var(--blue);">
+  <div class="pattern-dots" aria-hidden="true"></div>
+  <div class="container container-narrow">
+    <div class="hero-content">
+      <span class="badge badge-yellow mb-xs">Privacy</span>
+      <h1 class="hero-title" style="font-size: clamp(2rem, 5vw, 3.2rem);">PRIVACY POLICY</h1>
+      <p class="hero-subtitle">Last updated: December 20, 2026</p>
+    </div>
+  </div>
+</header>
+
+<section class="studio-wrap">
+  <div class="container container-narrow">
+    <div class="card card-lg" style="display:flex; flex-direction:column; gap:1.25rem;">
+      <div>
+        <h2 style="font-size:1.25rem; margin-bottom:0.4rem;">1. Information You Provide</h2>
+        <p>When using Rolecraft, you may enter resume details (name, contact info, summary, experience, education, projects, skills, certifications, and languages), paste job descriptions, or upload PDF/DOCX resumes for auditing.</p>
+      </div>
+
+      <div>
+        <h2 style="font-size:1.25rem; margin-bottom:0.4rem;">2. How Your Data Is Stored</h2>
+        <ul class="rp-bullets" style="font-size:0.95rem; line-height:1.6;">
+          <li><strong>Browser Drafts:</strong> Auto-saved drafts and theme preferences are stored locally in your browser&rsquo;s <code>localStorage</code> and stay on your device until you clear them.</li>
+          <li><strong>Server Storage:</strong> When you explicitly save a Master Profile, Resume Version, or Audit Report, it is stored in the application&rsquo;s SQLite database. On serverless deployments, temporary storage may reset between cold starts.</li>
+          <li><strong>Uploaded Files:</strong> PDF and DOCX files uploaded in Resume Audit are parsed in memory to generate your audit report and are not permanently stored as raw files.</li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 style="font-size:1.25rem; margin-bottom:0.4rem;">3. Optional AI Processing</h2>
+        <p>By default, Rolecraft analyzes and optimizes resumes locally using deterministic rules. If a deployment configures an optional server-side AI provider key (such as Gemini or OpenAI), relevant text is sent exclusively from the backend to generate validated suggestions. API keys are never exposed to the browser.</p>
+      </div>
+
+      <div>
+        <h2 style="font-size:1.25rem; margin-bottom:0.4rem;">4. No Data Selling or Tracking Ads</h2>
+        <p>We do not sell, rent, or trade your personal information, and we do not use third-party advertising trackers.</p>
+      </div>
+
+      <div>
+        <h2 style="font-size:1.25rem; margin-bottom:0.4rem;">5. Managing Your Data</h2>
+        <p>You can clear your browser draft at any time with <strong>Clear Draft</strong> and delete saved resume versions or audit reports directly inside the app.</p>
+      </div>
+
+      <div>
+        <h2 style="font-size:1.25rem; margin-bottom:0.4rem;">6. Contact</h2>
+        <p>For privacy questions or requests, email <a href="mailto:talarirohith001@gmail.com?subject=Rolecraft%20Privacy%20Inquiry">talarirohith001@gmail.com</a>.</p>
+      </div>
+
+      <div>
+        <a href="{{ url_for('index') }}" class="btn btn-yellow">&larr; Back to Builder</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1818,6 +1818,19 @@ details.nb-details[open] > summary::after {
   font-size: 1.2rem;
 }
 
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.footer-links a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 700;
+}
+
 /* --- DIVIDER BAND --- */
 .divider-band {
   border: none;

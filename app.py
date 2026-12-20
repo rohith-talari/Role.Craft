@@ -633,5 +633,17 @@ def api_audit_report_detail(report_id):
     return jsonify({"report": rep})
 
 
+@app.route("/terms", methods=["GET"])
+def terms_page():
+    """Terms of Service page."""
+    return render_template("terms.html")
+
+
+@app.route("/privacy", methods=["GET"])
+def privacy_page():
+    """Privacy Policy page."""
+    return render_template("privacy.html")
+
+
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

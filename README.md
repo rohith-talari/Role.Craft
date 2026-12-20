@@ -29,6 +29,16 @@ A Flask-based AI-powered Dynamic Resume Generator & JD Optimization Platform.
    $env:ADZUNA_APP_ID="your_app_id"
    $env:ADZUNA_APP_KEY="your_api_key"
    ```
+   ## License
+
+Copyright © 2026 Rohith Talari.
+
+Role.Craft is proprietary software. All rights reserved.
+
+Unauthorized copying, modification, redistribution, or commercial
+use is prohibited without prior written permission.
+
+See the [LICENSE](LICENSE) file for details.
 3. Run the app:
    ```bash
    python app.py

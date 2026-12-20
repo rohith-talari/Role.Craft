@@ -43,7 +43,7 @@ def _row_to_dict(row, include_body=True):
 
 
 class ResumeVersionService:
-    """CRUD service for job-specific optimized resume versions."""
+    """CRUD service for job-specific optimized resume versions, strictly scoped per account."""
 
     @staticmethod
     def create_version(
@@ -58,6 +58,7 @@ class ResumeVersionService:
         skill_match=None,
         ats_report=None,
         optimization_mode="deterministic",
+        user_id=None,
     ):
         init_db()
         now = datetime.now(timezone.utc).isoformat()
@@ -67,13 +68,14 @@ class ResumeVersionService:
             cur = conn.execute(
                 """
                 INSERT INTO resume_versions (
-                    version_name, target_job_title, company, jd_id, jd_text,
+                    user_id, version_name, target_job_title, company, jd_id, jd_text,
                     template_key, accent_key, content_json, skill_match_json,
                     ats_report_json, optimization_mode, created_at, updated_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
+                    int(user_id) if user_id else None,
                     clean_name,
                     (target_job_title or "").strip()[:120],
                     (company or "").strip()[:100],
@@ -91,32 +93,44 @@ class ResumeVersionService:
             )
             conn.commit()
             new_id = cur.lastrowid
-        return ResumeVersionService.get_version(new_id)
+        return ResumeVersionService.get_version(new_id, user_id=user_id)
 
     @staticmethod
-    def list_versions(limit=50):
+    def list_versions(limit=50, user_id=None):
         init_db()
         with get_connection() as conn:
-            rows = conn.execute(
-                "SELECT * FROM resume_versions ORDER BY id DESC LIMIT ?",
-                (int(limit),),
-            ).fetchall()
+            if user_id:
+                rows = conn.execute(
+                    "SELECT * FROM resume_versions WHERE user_id = ? ORDER BY id DESC LIMIT ?",
+                    (int(user_id), int(limit)),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM resume_versions WHERE user_id IS NULL ORDER BY id DESC LIMIT ?",
+                    (int(limit),),
+                ).fetchall()
         return [_row_to_dict(r, include_body=False) for r in rows]
 
     @staticmethod
-    def get_version(version_id):
+    def get_version(version_id, user_id=None):
         init_db()
         with get_connection() as conn:
-            row = conn.execute(
-                "SELECT * FROM resume_versions WHERE id = ?",
-                (int(version_id),),
-            ).fetchone()
+            if user_id:
+                row = conn.execute(
+                    "SELECT * FROM resume_versions WHERE id = ? AND user_id = ?",
+                    (int(version_id), int(user_id)),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    "SELECT * FROM resume_versions WHERE id = ? AND user_id IS NULL",
+                    (int(version_id),),
+                ).fetchone()
         return _row_to_dict(row, include_body=True) if row else None
 
     @staticmethod
-    def update_version(version_id, content=None, version_name=None, ats_report=None):
+    def update_version(version_id, content=None, version_name=None, ats_report=None, user_id=None):
         init_db()
-        existing = ResumeVersionService.get_version(version_id)
+        existing = ResumeVersionService.get_version(version_id, user_id=user_id)
         if not existing:
             return None
         now = datetime.now(timezone.utc).isoformat()
@@ -139,12 +153,15 @@ class ResumeVersionService:
                 ),
             )
             conn.commit()
-        return ResumeVersionService.get_version(version_id)
+        return ResumeVersionService.get_version(version_id, user_id=user_id)
 
     @staticmethod
-    def delete_version(version_id):
+    def delete_version(version_id, user_id=None):
         init_db()
         with get_connection() as conn:
-            cur = conn.execute("DELETE FROM resume_versions WHERE id = ?", (int(version_id),))
+            if user_id:
+                cur = conn.execute("DELETE FROM resume_versions WHERE id = ? AND user_id = ?", (int(version_id), int(user_id)))
+            else:
+                cur = conn.execute("DELETE FROM resume_versions WHERE id = ? AND user_id IS NULL", (int(version_id),))
             conn.commit()
             return cur.rowcount > 0

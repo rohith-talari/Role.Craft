@@ -100,14 +100,20 @@ class AuthService:
         uid = int(user_id)
         with get_connection() as conn:
             user = conn.execute("SELECT id, email, full_name, role, created_at FROM users WHERE id = ?", (uid,)).fetchone()
+            profile_row = conn.execute("SELECT profile_json, updated_at FROM user_profiles WHERE user_id = ?", (uid,)).fetchone()
+            resumes = conn.execute("SELECT id, version_name, target_job_title, company, template_key, optimization_mode, created_at, updated_at FROM resume_versions WHERE user_id = ? ORDER BY id DESC", (uid,)).fetchall()
+            audits = conn.execute("SELECT id, resume_label, jd_match_score, ats_score, created_at FROM audit_reports WHERE user_id = ? ORDER BY id DESC", (uid,)).fetchall()
             subs = conn.execute("SELECT plan_code, status, billing_cycle, current_period_end, created_at FROM user_subscriptions WHERE user_id = ?", (uid,)).fetchall()
-            txs = conn.execute("SELECT plan_code, billing_cycle, amount_inr, currency, gateway, status, created_at FROM payment_transactions WHERE user_id = ?", (uid,)).fetchall()
+            txs = conn.execute("SELECT plan_code, billing_cycle, amount_inr, currency, gateway, razorpay_order_id, razorpay_payment_id, status, created_at FROM payment_transactions WHERE user_id = ? ORDER BY id DESC", (uid,)).fetchall()
             apps = conn.execute("SELECT company, job_title, status, application_date, notes, created_at FROM applications WHERE user_id = ?", (uid,)).fetchall()
             usage = conn.execute("SELECT feature_key, period_ym, count FROM usage_records WHERE user_id = ?", (uid,)).fetchall()
         return {
             "user": dict(user) if user else None,
+            "master_profile": json.loads(profile_row["profile_json"]) if profile_row else None,
+            "resume_history": [dict(r) for r in resumes],
+            "audit_history": [dict(r) for r in audits],
             "subscriptions": [dict(r) for r in subs],
-            "transactions": [dict(r) for r in txs],
+            "payment_history": [dict(r) for r in txs],
             "applications": [dict(r) for r in apps],
             "usage": [dict(r) for r in usage],
             "exported_at": datetime.now(timezone.utc).isoformat(),

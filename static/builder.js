@@ -1153,4 +1153,20 @@
     if (dsBoot) dsBoot.textContent = 'Draft: Auto-save On';
   }
   refreshVersions();
+
+  // Allow opening any saved account resume directly via /?version=<id>
+  try {
+    var verParam = new URLSearchParams(window.location.search).get('version');
+    if (verParam && /^\d+$/.test(verParam)) {
+      fetch('/api/versions/' + verParam)
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (res) {
+          if (res && res.version && res.version.content) {
+            applyState(Object.assign({}, res.version.content, { job_description: res.version.jd_text || '' }));
+            updateAll(false);
+            if (window.showToast) window.showToast('Opened saved resume: ' + res.version.version_name, 'success');
+          }
+        });
+    }
+  } catch (e) { }
 })();

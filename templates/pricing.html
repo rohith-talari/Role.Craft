@@ -47,6 +47,34 @@
     </div>
 
     <p class="hint mt-md">All subscriptions require server-side Razorpay signature verification. No card numbers or CVVs are ever stored on Rolecraft.</p>
+
+    {% if current_user %}
+    <div class="card mt-md">
+      <div class="card-header">
+        <div class="card-title">Your Billing &amp; Payment History</div>
+        <a href="{{ url_for('account_page') }}" class="btn btn-xs btn-blue">Account &amp; Resume History</a>
+      </div>
+      {% if billing_history %}
+      <div class="version-list">
+        {% for tx in billing_history %}
+        <div class="version-item">
+          <div>
+            <strong>{{ tx.plan_code|replace('_', ' ')|title }} ({{ tx.billing_cycle|title }}) &mdash; ₹{{ tx.amount_inr }} {{ tx.currency }}</strong>
+            <div class="version-meta">
+              Order: {{ tx.razorpay_order_id or 'N/A' }}
+              {% if tx.razorpay_payment_id %} &bull; Payment: {{ tx.razorpay_payment_id }}{% endif %}
+              &bull; {{ tx.created_at[:10] }}
+            </div>
+          </div>
+          <span class="badge {% if tx.status == 'captured' %}badge-green{% elif tx.status == 'failed' %}badge-pink{% else %}badge-yellow{% endif %}">{{ tx.status }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="hint">No payment transactions yet on this account.</p>
+      {% endif %}
+    </div>
+    {% endif %}
   </div>
 </section>
 {% endblock %}

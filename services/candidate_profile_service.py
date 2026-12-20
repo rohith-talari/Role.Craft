@@ -101,31 +101,46 @@ class CandidateProfileService:
         }
 
     @staticmethod
-    def save_master_profile(payload):
-        """Persist the canonical master profile to SQLite (single source of truth)."""
+    def save_master_profile(payload, user_id=None):
+        """Persist master profile per account (or global guest slot when signed out)."""
         init_db()
         profile = CandidateProfileService.normalize_profile(payload)
         now = datetime.now(timezone.utc).isoformat()
         with get_connection() as conn:
-            conn.execute(
-                """
-                INSERT INTO master_profile (id, profile_json, updated_at)
-                VALUES (1, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET
-                    profile_json = excluded.profile_json,
-                    updated_at = excluded.updated_at
-                """,
-                (json.dumps(profile), now),
-            )
+            if user_id:
+                conn.execute(
+                    """
+                    INSERT INTO user_profiles (user_id, profile_json, updated_at)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(user_id) DO UPDATE SET
+                        profile_json = excluded.profile_json,
+                        updated_at = excluded.updated_at
+                    """,
+                    (int(user_id), json.dumps(profile), now),
+                )
+            else:
+                conn.execute(
+                    """
+                    INSERT INTO master_profile (id, profile_json, updated_at)
+                    VALUES (1, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        profile_json = excluded.profile_json,
+                        updated_at = excluded.updated_at
+                    """,
+                    (json.dumps(profile), now),
+                )
             conn.commit()
         return {"profile": profile, "updated_at": now}
 
     @staticmethod
-    def get_master_profile():
-        """Retrieve the saved master profile from SQLite, or None if not saved yet."""
+    def get_master_profile(user_id=None):
+        """Retrieve master profile for the signed-in account (or guest slot)."""
         init_db()
         with get_connection() as conn:
-            row = conn.execute("SELECT profile_json, updated_at FROM master_profile WHERE id = 1").fetchone()
+            if user_id:
+                row = conn.execute("SELECT profile_json, updated_at FROM user_profiles WHERE user_id = ?", (int(user_id),)).fetchone()
+            else:
+                row = conn.execute("SELECT profile_json, updated_at FROM master_profile WHERE id = 1").fetchone()
         if not row:
             return None
         try:

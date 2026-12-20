@@ -97,6 +97,26 @@ DEFAULT_PLANS = [
 ]
 
 
+def get_storage_status():
+    """Return honest status about current persistence backend."""
+    if os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL"):
+        return {"backend": "postgres", "is_ephemeral": False, "label": "PostgreSQL (Persistent)"}
+    if os.environ.get("VERCEL"):
+        return {
+            "backend": "vercel_tmp_sqlite",
+            "is_ephemeral": True,
+            "label": "Vercel /tmp SQLite (Ephemeral — resets on cold starts)",
+        }
+    return {"backend": "local_sqlite", "is_ephemeral": False, "label": "Local SQLite (Persistent)"}
+
+
+def _ensure_column(conn, table, column, col_def):
+    """Idempotent SQLite migration helper to add columns without losing data."""
+    cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    if column not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_def}")
+
+
 def get_connection():
     """Return a SQLite connection with row access by column name."""
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -285,12 +305,25 @@ def init_db():
                 created_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS user_profiles (
+                user_id INTEGER PRIMARY KEY,
+                profile_json TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            );
+
             CREATE INDEX IF NOT EXISTS idx_user_subs_user ON user_subscriptions(user_id);
             CREATE INDEX IF NOT EXISTS idx_tx_user ON payment_transactions(user_id);
             CREATE INDEX IF NOT EXISTS idx_usage_lookup ON usage_records(user_id, feature_key, period_ym);
             CREATE INDEX IF NOT EXISTS idx_apps_status ON applications(status);
             """
         )
+
+        # Safe non-destructive migrations for per-account ownership
+        _ensure_column(conn, "resume_versions", "user_id", "INTEGER")
+        _ensure_column(conn, "audit_reports", "user_id", "INTEGER")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_resume_versions_user ON resume_versions(user_id);")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_audit_reports_user ON audit_reports(user_id);")
 
         # Seed default configurable plans without overwriting admin edits
         for plan in DEFAULT_PLANS:

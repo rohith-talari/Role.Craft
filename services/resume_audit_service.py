@@ -56,7 +56,7 @@ class ResumeAuditService:
     """High-level coordinator for Resume Audit & ATS Intelligence."""
 
     @staticmethod
-    def run_audit(parsed_resume, resume_label, resume_source="upload", jd_text="", jd_id=None, resume_version_id=None, use_ai=True):
+    def run_audit(parsed_resume, resume_label, resume_source="upload", jd_text="", jd_id=None, resume_version_id=None, use_ai=True, user_id=None):
         clean_jd = (jd_text or "").strip()
         parsed_jd = None
         saved_jd_id = jd_id
@@ -107,18 +107,19 @@ class ResumeAuditService:
             recommendations=recommendations,
             jd_id=saved_jd_id,
             resume_version_id=resume_version_id,
+            user_id=user_id,
         )
         report["parsed_jd"] = parsed_jd
         return report
 
     @staticmethod
-    def optimize_from_report(report_id, selected_rec_ids=None, use_ai=True):
-        report = AuditReportService.get_report(report_id)
+    def optimize_from_report(report_id, selected_rec_ids=None, use_ai=True, user_id=None):
+        report = AuditReportService.get_report(report_id, user_id=user_id)
         if not report:
             raise ValueError("Audit report not found.")
 
         selected = set(selected_rec_ids or [])
-        saved_master = CandidateProfileService.get_master_profile()
+        saved_master = CandidateProfileService.get_master_profile(user_id=user_id)
         master_profile = saved_master["profile"] if saved_master else None
         base_profile = _parsed_resume_to_profile(report.get("parsed_resume") or {}, fallback_master=master_profile)
 
@@ -154,6 +155,7 @@ class ResumeAuditService:
             template_key=opt_profile.get("template", "executive"),
             accent_key=opt_profile.get("accent", "yellow"),
             optimization_mode=opt_result["mode"],
+            user_id=user_id,
         )
 
         # Re-run full independent audit on the newly optimized version
@@ -166,9 +168,10 @@ class ResumeAuditService:
             jd_id=report.get("jd_id"),
             resume_version_id=new_version["id"],
             use_ai=False,
+            user_id=user_id,
         )
 
-        AuditReportService.link_optimized_version(report_id, new_version["id"])
+        AuditReportService.link_optimized_version(report_id, new_version["id"], user_id=user_id)
 
         return {
             "before_report": report,

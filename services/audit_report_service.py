@@ -40,7 +40,7 @@ def _row_to_dict(row, include_full=True):
 
 
 class AuditReportService:
-    """SQLite CRUD service for saved Resume Audit reports."""
+    """SQLite CRUD service for saved Resume Audit reports, strictly scoped per account."""
 
     @staticmethod
     def save_report(
@@ -56,6 +56,7 @@ class AuditReportService:
         jd_id=None,
         resume_version_id=None,
         optimized_version_id=None,
+        user_id=None,
     ):
         init_db()
         now = datetime.now(timezone.utc).isoformat()
@@ -63,15 +64,16 @@ class AuditReportService:
             cur = conn.execute(
                 """
                 INSERT INTO audit_reports (
-                    resume_label, resume_source, resume_version_id, resume_text,
+                    user_id, resume_label, resume_source, resume_version_id, resume_text,
                     parsed_resume_json, jd_id, jd_text, jd_match_score, ats_score,
                     jd_compatibility_json, ats_validation_json, keyword_analysis_json,
                     issues_json, matched_skills_json, missing_skills_json,
                     recommendations_json, optimized_version_id, created_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
+                    int(user_id) if user_id else None,
                     (resume_label or "Resume")[:140],
                     resume_source or "upload",
                     resume_version_id,
@@ -94,30 +96,42 @@ class AuditReportService:
             )
             conn.commit()
             new_id = cur.lastrowid
-        return AuditReportService.get_report(new_id)
+        return AuditReportService.get_report(new_id, user_id=user_id)
 
     @staticmethod
-    def list_reports(limit=30):
+    def list_reports(limit=30, user_id=None):
         init_db()
         with get_connection() as conn:
-            rows = conn.execute(
-                "SELECT * FROM audit_reports ORDER BY id DESC LIMIT ?",
-                (int(limit),),
-            ).fetchall()
+            if user_id:
+                rows = conn.execute(
+                    "SELECT * FROM audit_reports WHERE user_id = ? ORDER BY id DESC LIMIT ?",
+                    (int(user_id), int(limit)),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM audit_reports WHERE user_id IS NULL ORDER BY id DESC LIMIT ?",
+                    (int(limit),),
+                ).fetchall()
         return [_row_to_dict(r, include_full=False) for r in rows]
 
     @staticmethod
-    def get_report(report_id):
+    def get_report(report_id, user_id=None):
         init_db()
         with get_connection() as conn:
-            row = conn.execute(
-                "SELECT * FROM audit_reports WHERE id = ?",
-                (int(report_id),),
-            ).fetchone()
+            if user_id:
+                row = conn.execute(
+                    "SELECT * FROM audit_reports WHERE id = ? AND user_id = ?",
+                    (int(report_id), int(user_id)),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    "SELECT * FROM audit_reports WHERE id = ? AND user_id IS NULL",
+                    (int(report_id),),
+                ).fetchone()
         return _row_to_dict(row, include_full=True) if row else None
 
     @staticmethod
-    def link_optimized_version(report_id, version_id):
+    def link_optimized_version(report_id, version_id, user_id=None):
         init_db()
         with get_connection() as conn:
             conn.execute(
@@ -125,12 +139,15 @@ class AuditReportService:
                 (int(version_id), int(report_id)),
             )
             conn.commit()
-        return AuditReportService.get_report(report_id)
+        return AuditReportService.get_report(report_id, user_id=user_id)
 
     @staticmethod
-    def delete_report(report_id):
+    def delete_report(report_id, user_id=None):
         init_db()
         with get_connection() as conn:
-            cur = conn.execute("DELETE FROM audit_reports WHERE id = ?", (int(report_id),))
+            if user_id:
+                cur = conn.execute("DELETE FROM audit_reports WHERE id = ? AND user_id = ?", (int(report_id), int(user_id)))
+            else:
+                cur = conn.execute("DELETE FROM audit_reports WHERE id = ? AND user_id IS NULL", (int(report_id),))
             conn.commit()
             return cur.rowcount > 0

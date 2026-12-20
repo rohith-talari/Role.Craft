@@ -1,9 +1,10 @@
 import json
 import os
 import re
+from datetime import timedelta
 from flask import Flask, jsonify, make_response, render_template, request, session
 
-from db import init_db
+from db import get_storage_status, init_db
 from skills_extractor import analyze_resume, parse_skills_list
 from job_fetcher import fetch_jobs_simple, match_jobs_to_user
 from job_finder import find_jobs
@@ -43,6 +44,7 @@ app = Flask(
     static_folder=os.path.join(BASE_DIR, "static"),
 )
 app.secret_key = os.environ.get("SECRET_KEY", "rolecraft-dev-secret-change-in-production")
+app.permanent_session_lifetime = timedelta(days=30)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
@@ -201,12 +203,12 @@ def _build_resume_context(form_dict):
 
 
 def _resolve_profile(payload):
-    """Use supplied profile payload, falling back to saved SQLite master profile."""
+    """Use supplied profile payload, falling back to saved master profile for current account."""
     if payload and any(
         payload.get(k) for k in ("name", "skills", "summary", "experience", "experience_json", "projects", "projects_json")
     ):
         return CandidateProfileService.normalize_profile(payload)
-    saved = CandidateProfileService.get_master_profile()
+    saved = CandidateProfileService.get_master_profile(user_id=_current_user_id())
     return saved["profile"] if saved else CandidateProfileService.normalize_profile({})
 
 
@@ -334,14 +336,15 @@ def api_ai_status():
 @app.route("/api/profile", methods=["GET", "POST"])
 def api_profile():
     """Single source of truth endpoint for saving/retrieving master candidate profile."""
+    uid = _current_user_id()
     if request.method == "GET":
-        saved = CandidateProfileService.get_master_profile()
+        saved = CandidateProfileService.get_master_profile(user_id=uid)
         if not saved:
             return jsonify({"exists": False, "profile": None})
         return jsonify({"exists": True, "profile": saved["profile"], "updated_at": saved["updated_at"]})
 
     payload = request.get_json(silent=True) or request.form.to_dict()
-    saved = CandidateProfileService.save_master_profile(payload)
+    saved = CandidateProfileService.save_master_profile(payload, user_id=uid)
     return jsonify({"saved": True, "profile": saved["profile"], "updated_at": saved["updated_at"]})
 
 
@@ -448,6 +451,7 @@ def api_optimize():
             skill_match=after_match,
             ats_report=after_ats,
             optimization_mode=opt_result["mode"],
+            user_id=_current_user_id(),
         )
 
     return jsonify({
@@ -485,9 +489,10 @@ def api_ats_score():
 
 @app.route("/api/versions", methods=["GET", "POST"])
 def api_versions():
-    """List or create independent JD-specific resume versions."""
+    """List or create independent JD-specific resume versions scoped to current account."""
+    uid = _current_user_id()
     if request.method == "GET":
-        return jsonify({"versions": ResumeVersionService.list_versions()})
+        return jsonify({"versions": ResumeVersionService.list_versions(user_id=uid)})
 
     payload = request.get_json(silent=True) or {}
     content = CandidateProfileService.normalize_profile(payload.get("content") or payload)
@@ -511,15 +516,17 @@ def api_versions():
         skill_match=match_report,
         ats_report=ats_report,
         optimization_mode=payload.get("optimization_mode", "manual"),
+        user_id=uid,
     )
     return jsonify({"version": version}), 201
 
 
 @app.route("/api/versions/<int:version_id>", methods=["GET", "PUT", "DELETE"])
 def api_version_detail(version_id):
-    """Retrieve, update, or delete an independent saved resume version."""
+    """Retrieve, update, or delete an independent saved resume version owned by current account."""
+    uid = _current_user_id()
     if request.method == "GET":
-        ver = ResumeVersionService.get_version(version_id)
+        ver = ResumeVersionService.get_version(version_id, user_id=uid)
         if not ver:
             return jsonify({"error": "Version not found"}), 404
         return jsonify({"version": ver})
@@ -531,12 +538,13 @@ def api_version_detail(version_id):
             version_id,
             content=content,
             version_name=payload.get("version_name"),
+            user_id=uid,
         )
         if not ver:
             return jsonify({"error": "Version not found"}), 404
         return jsonify({"version": ver})
 
-    deleted = ResumeVersionService.delete_version(version_id)
+    deleted = ResumeVersionService.delete_version(version_id, user_id=uid)
     if not deleted:
         return jsonify({"error": "Version not found"}), 404
     return jsonify({"deleted": True, "id": version_id})
@@ -549,12 +557,13 @@ def api_version_detail(version_id):
 @app.route("/resume-audit", methods=["GET"])
 def resume_audit_page():
     """Dedicated Resume Audit & ATS Intelligence page using existing design system."""
+    uid = _current_user_id()
     return render_template(
         "resume_audit.html",
         ai_status=get_ai_status(),
-        saved_versions=ResumeVersionService.list_versions(limit=30),
+        saved_versions=ResumeVersionService.list_versions(limit=30, user_id=uid),
         saved_jds=JobDescriptionService.list_recent(limit=30),
-        has_master=CandidateProfileService.get_master_profile() is not None,
+        has_master=CandidateProfileService.get_master_profile(user_id=uid) is not None,
     )
 
 
@@ -594,7 +603,7 @@ def api_audit_analyze():
         ver_id = int(ver_id_raw) if ver_id_raw.isdigit() else None
 
         if ver_id:
-            ver = ResumeVersionService.get_version(ver_id)
+            ver = ResumeVersionService.get_version(ver_id, user_id=_current_user_id())
             if not ver:
                 return jsonify({"error": "Selected resume version not found."}), 404
             parsed_resume = ResumeParserService.parse_structured(ver["content"], label=ver["version_name"])
@@ -602,7 +611,7 @@ def api_audit_analyze():
             resume_source = "saved_version"
             resume_version_id = ver["id"]
         elif payload.get("use_master"):
-            saved = CandidateProfileService.get_master_profile()
+            saved = CandidateProfileService.get_master_profile(user_id=_current_user_id())
             if not saved:
                 return jsonify({"error": "No master profile saved yet. Save one in Builder first or upload a PDF/DOCX."}), 400
             parsed_resume = ResumeParserService.parse_structured(saved["profile"], label="Master Profile")
@@ -620,6 +629,7 @@ def api_audit_analyze():
         jd_id=jd_id,
         resume_version_id=resume_version_id,
         use_ai=use_ai,
+        user_id=_current_user_id(),
     )
     return jsonify({"report": report, "ai_status": get_ai_status()})
 
@@ -638,6 +648,7 @@ def api_audit_optimize():
             int(report_id),
             selected_rec_ids=selected_ids,
             use_ai=use_ai,
+            user_id=_current_user_id(),
         )
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 404
@@ -646,20 +657,21 @@ def api_audit_optimize():
 
 @app.route("/api/audit/reports", methods=["GET"])
 def api_audit_reports():
-    """List saved Resume Audit reports."""
-    return jsonify({"reports": AuditReportService.list_reports(limit=30)})
+    """List saved Resume Audit reports scoped to current account."""
+    return jsonify({"reports": AuditReportService.list_reports(limit=30, user_id=_current_user_id())})
 
 
 @app.route("/api/audit/reports/<int:report_id>", methods=["GET", "DELETE"])
 def api_audit_report_detail(report_id):
-    """Retrieve or delete a saved Resume Audit report."""
+    """Retrieve or delete a saved Resume Audit report scoped to current account."""
+    uid = _current_user_id()
     if request.method == "DELETE":
-        ok = AuditReportService.delete_report(report_id)
+        ok = AuditReportService.delete_report(report_id, user_id=uid)
         if not ok:
             return jsonify({"error": "Audit report not found."}), 404
         return jsonify({"deleted": True, "id": report_id})
 
-    rep = AuditReportService.get_report(report_id)
+    rep = AuditReportService.get_report(report_id, user_id=uid)
     if not rep:
         return jsonify({"error": "Audit report not found."}), 404
     return jsonify({"report": rep})
@@ -719,6 +731,9 @@ def account_page():
         subscription=EntitlementService.get_active_subscription(uid),
         usage=EntitlementService.get_usage_summary(uid),
         billing_history=PaymentService.get_billing_history(uid) if uid else [],
+        resume_history=ResumeVersionService.list_versions(limit=50, user_id=uid) if uid else [],
+        audit_history=AuditReportService.list_reports(limit=30, user_id=uid) if uid else [],
+        storage_status=get_storage_status(),
     )
 
 
@@ -865,6 +880,7 @@ def api_auth_register():
         user = AuthService.register(payload.get("email"), payload.get("password"), payload.get("full_name", ""))
     except AuthError as exc:
         return jsonify({"error": str(exc)}), 400
+    session.permanent = True
     session["user_id"] = user["id"]
     return jsonify({"user": user}), 201
 
@@ -876,6 +892,7 @@ def api_auth_login():
         user = AuthService.authenticate(payload.get("email"), payload.get("password"))
     except AuthError as exc:
         return jsonify({"error": str(exc)}), 401
+    session.permanent = True
     session["user_id"] = user["id"]
     return jsonify({"user": user})
 

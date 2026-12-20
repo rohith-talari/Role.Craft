@@ -25,7 +25,7 @@
         <div class="card-header">
           <div>
             <div class="card-title">{{ current_user.full_name or current_user.email }}</div>
-            <div class="hint">{{ current_user.email }} &bull; Role: <strong>{{ current_user.role }}</strong> &bull; Plan Status: <strong>{{ subscription.status }}</strong></div>
+            <div class="hint">{{ current_user.email }} &bull; Role: <strong>{{ current_user.role }}</strong> &bull; Plan Status: <strong>{{ subscription.status }}</strong>{% if subscription.razorpay_order_id %} &bull; Order: <strong>{{ subscription.razorpay_order_id }}</strong>{% endif %}{% if subscription.current_period_end %} &bull; Valid until: <strong>{{ subscription.current_period_end[:10] }}</strong>{% endif %}</div>
           </div>
           <span class="badge badge-yellow">{{ subscription.plan_code|upper }}</span>
         </div>
@@ -83,8 +83,8 @@
             <div>
               <strong>{{ tx.plan_code|replace('_', ' ')|title }} ({{ tx.billing_cycle|title }}) &mdash; ₹{{ tx.amount_inr }} {{ tx.currency }}</strong>
               <div class="version-meta">
-                Order: {{ tx.razorpay_order_id or 'N/A' }}
-                {% if tx.razorpay_payment_id %} &bull; Payment: {{ tx.razorpay_payment_id }}{% endif %}
+                Order ID: {{ tx.razorpay_order_id or 'N/A' }}
+                {% if tx.razorpay_payment_id %} &bull; Transaction ID: {{ tx.razorpay_payment_id }}{% endif %}
                 &bull; {{ tx.created_at[:10] }}
               </div>
             </div>

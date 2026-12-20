@@ -1,10 +1,46 @@
 import json
 import os
+import re
 import sqlite3
+import ssl
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
 
-DB_DIR = Path(__file__).resolve().parent / "data"
+BASE_DIR = Path(__file__).resolve().parent
+
+
+def _load_local_env_files():
+    """Load .env and .env.local into os.environ without overriding existing env vars."""
+    # Never load local files on Vercel serverless runtime
+    if os.environ.get("VERCEL"):
+        return
+    for filename in (".env", ".env.local"):
+        env_path = BASE_DIR / filename
+        if not env_path.is_file():
+            continue
+        try:
+            for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                if line.startswith("export "):
+                    line = line[7:].strip()
+                key, value = line.split("=", 1)
+                key = key.strip()
+                if not key or key in os.environ:
+                    continue
+                value = value.strip()
+                if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+                    value = value[1:-1]
+                os.environ[key] = value
+        except OSError:
+            pass
+
+
+_load_local_env_files()
+
+DB_DIR = BASE_DIR / "data"
 if os.environ.get("RESUMEBRUT_DB_PATH"):
     DB_PATH = Path(os.environ["RESUMEBRUT_DB_PATH"])
 elif os.environ.get("VERCEL"):
@@ -96,10 +132,49 @@ DEFAULT_PLANS = [
     },
 ]
 
+_TABLES_WITH_ID = {
+    "job_descriptions",
+    "resume_versions",
+    "audit_reports",
+    "users",
+    "subscription_plans",
+    "user_subscriptions",
+    "payment_transactions",
+    "payment_webhook_events",
+    "usage_records",
+    "applications",
+    "interview_sessions",
+    "admin_audit_logs",
+}
+
+_INSERT_TABLE_RE = re.compile(r"^\s*INSERT\s+INTO\s+([a-zA-Z_][a-zA-Z0-9_]*)\b", re.IGNORECASE)
+_RETURNING_RE = re.compile(r"\bRETURNING\b", re.IGNORECASE)
+_DO_NOTHING_RE = re.compile(r"\bDO\s+NOTHING\b", re.IGNORECASE)
+
+_INIT_DONE_KEYS = set()
+
+
+def get_database_url():
+    """Return configured PostgreSQL connection URL, or empty string if using SQLite."""
+    raw = (os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or "").strip()
+    if raw.startswith(("postgres://", "postgresql://")):
+        return raw
+    return ""
+
+
+def is_postgres():
+    """True when the active database backend is PostgreSQL (e.g., Neon)."""
+    return bool(get_database_url())
+
+
+def reset_db_init_cache():
+    """Clear the schema initialization cache (useful for isolated test runs)."""
+    _INIT_DONE_KEYS.clear()
+
 
 def get_storage_status():
-    """Return honest status about current persistence backend."""
-    if os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL"):
+    """Return honest status about the active persistence backend."""
+    if is_postgres():
         return {"backend": "postgres", "is_ephemeral": False, "label": "PostgreSQL (Persistent)"}
     if os.environ.get("VERCEL"):
         return {
@@ -110,25 +185,466 @@ def get_storage_status():
     return {"backend": "local_sqlite", "is_ephemeral": False, "label": "Local SQLite (Persistent)"}
 
 
-def _ensure_column(conn, table, column, col_def):
+def _translate_qmark_to_pyformat(sql):
+    """
+    Convert SQLite '?' placeholders to PostgreSQL '%s' outside single-quoted literals,
+    and escape literal '%' so pg8000 does not treat them as format placeholders.
+    """
+    out = []
+    in_quote = False
+    i = 0
+    n = len(sql)
+    while i < n:
+        ch = sql[i]
+        if ch == "'":
+            out.append(ch)
+            if in_quote and i + 1 < n and sql[i + 1] == "'":
+                out.append("'")
+                i += 2
+                continue
+            in_quote = not in_quote
+        elif not in_quote and ch == "?":
+            out.append("%s")
+        elif ch == "%":
+            out.append("%%")
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+class _PgRow:
+    """sqlite3.Row-compatible row supporting dict(row), row['col'], and row[idx]."""
+
+    __slots__ = ("_cols", "_values", "_index")
+
+    def __init__(self, cols, values):
+        self._cols = tuple(cols)
+        self._values = tuple(values)
+        self._index = {col: idx for idx, col in enumerate(self._cols)}
+
+    def keys(self):
+        return list(self._cols)
+
+    def __getitem__(self, key):
+        if isinstance(key, (int, slice)):
+            return self._values[key]
+        return self._values[self._index[key]]
+
+    def __iter__(self):
+        return iter(self._values)
+
+    def __len__(self):
+        return len(self._values)
+
+    def __repr__(self):
+        return repr(dict(zip(self._cols, self._values)))
+
+
+class _PgCursor:
+    """Thin cursor wrapper exposing sqlite3-compatible fetchone/fetchall/lastrowid/rowcount."""
+
+    def __init__(self, raw_cursor, lastrowid=None):
+        self._raw = raw_cursor
+        self._cols = [d[0] for d in (raw_cursor.description or [])]
+        self.lastrowid = lastrowid
+        self.rowcount = raw_cursor.rowcount
+
+    def fetchone(self):
+        if not self._cols:
+            return None
+        row = self._raw.fetchone()
+        return _PgRow(self._cols, row) if row is not None else None
+
+    def fetchall(self):
+        if not self._cols:
+            return []
+        return [_PgRow(self._cols, r) for r in self._raw.fetchall()]
+
+
+class _PgConnection:
+    """PostgreSQL connection wrapper matching sqlite3 context-manager usage in services."""
+
+    def __init__(self, raw_conn):
+        self._raw = raw_conn
+
+    def execute(self, sql, params=()):
+        stripped = sql.strip().rstrip(";")
+        use_returning = False
+        match = _INSERT_TABLE_RE.match(stripped)
+        if (
+            match
+            and match.group(1).lower() in _TABLES_WITH_ID
+            and not _RETURNING_RE.search(stripped)
+            and not _DO_NOTHING_RE.search(stripped)
+        ):
+            stripped = f"{stripped} RETURNING id"
+            use_returning = True
+
+        pg_sql = _translate_qmark_to_pyformat(stripped)
+        raw_cur = self._raw.cursor()
+        if params:
+            raw_cur.execute(pg_sql, tuple(params))
+        else:
+            raw_cur.execute(stripped if "?" not in stripped else pg_sql)
+
+        if use_returning:
+            row = raw_cur.fetchone()
+            last_id = row[0] if row is not None else None
+            return _PgCursor(raw_cur, lastrowid=last_id)
+        return _PgCursor(raw_cur)
+
+    def commit(self):
+        self._raw.commit()
+
+    def rollback(self):
+        self._raw.rollback()
+
+    def close(self):
+        self._raw.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        try:
+            if exc_type is None:
+                self._raw.commit()
+            else:
+                self._raw.rollback()
+        finally:
+            self._raw.close()
+        return False
+
+
+class _SqliteConnection:
+    """Thin wrapper that commits on clean exit, rolls back on error, and always closes."""
+
+    def __init__(self, raw_conn):
+        self._raw = raw_conn
+
+    def execute(self, sql, params=()):
+        return self._raw.execute(sql, params)
+
+    def executescript(self, script):
+        return self._raw.executescript(script)
+
+    def commit(self):
+        self._raw.commit()
+
+    def rollback(self):
+        self._raw.rollback()
+
+    def close(self):
+        self._raw.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        try:
+            if exc_type is None:
+                self._raw.commit()
+            else:
+                self._raw.rollback()
+        finally:
+            self._raw.close()
+        return False
+
+
+def _connect_postgres(url):
+    import pg8000.dbapi
+
+    parsed = urlparse(url)
+    host = parsed.hostname or ""
+    port = parsed.port or 5432
+    database = (parsed.path or "/neondb").lstrip("/") or "neondb"
+    user = unquote(parsed.username or "")
+    password = unquote(parsed.password or "")
+    qs = parse_qs(parsed.query)
+    sslmode = (qs.get("sslmode", [""])[0] or "").lower()
+
+    ssl_context = None
+    if sslmode != "disable" and (sslmode in ("require", "verify-ca", "verify-full") or "neon.tech" in host or host not in ("localhost", "127.0.0.1")):
+        ssl_context = ssl.create_default_context()
+
+    raw_conn = pg8000.dbapi.connect(
+        user=user,
+        password=password,
+        host=host,
+        port=port,
+        database=database,
+        ssl_context=ssl_context,
+        timeout=15,
+    )
+    return _PgConnection(raw_conn)
+
+
+def _ensure_sqlite_column(conn, table, column, col_def):
     """Idempotent SQLite migration helper to add columns without losing data."""
     cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
     if column not in cols:
         conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_def}")
 
 
+def _ensure_pg_column(conn, table, column, col_def):
+    """Idempotent PostgreSQL migration helper to add columns without losing data."""
+    row = conn.execute(
+        """
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?
+        """,
+        (table, column),
+    ).fetchone()
+    if not row:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {col_def}")
+
+
 def get_connection():
-    """Return a SQLite connection with row access by column name."""
+    """Return a PostgreSQL connection when DATABASE_URL is set, otherwise SQLite."""
+    pg_url = get_database_url()
+    if pg_url:
+        return _connect_postgres(pg_url)
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH), timeout=15)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON;")
-    return conn
+    raw = sqlite3.connect(str(DB_PATH), timeout=15)
+    raw.row_factory = sqlite3.Row
+    raw.execute("PRAGMA foreign_keys = ON;")
+    return _SqliteConnection(raw)
 
 
-def init_db():
-    """Create all tables and seed configurable SaaS plans idempotently."""
-    now = datetime.now(timezone.utc).isoformat()
+def _seed_default_plans(conn, now):
+    for plan in DEFAULT_PLANS:
+        conn.execute(
+            """
+            INSERT INTO subscription_plans (
+                code, name, monthly_price_inr, yearly_price_inr,
+                limits_json, features_json, is_active, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+            ON CONFLICT (code) DO NOTHING
+            """,
+            (
+                plan["code"],
+                plan["name"],
+                plan["monthly_price_inr"],
+                plan["yearly_price_inr"],
+                json.dumps(plan["limits"]),
+                json.dumps(plan["features"]),
+                now,
+            ),
+        )
+
+
+def _init_postgres_db(now):
+    ddl_statements = [
+        """
+        CREATE TABLE IF NOT EXISTS master_profile (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            profile_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS job_descriptions (
+            id SERIAL PRIMARY KEY,
+            title TEXT DEFAULT '',
+            company TEXT DEFAULT '',
+            raw_text TEXT NOT NULL,
+            parsed_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            id SERIAL PRIMARY KEY,
+            email TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL,
+            full_name TEXT DEFAULT '',
+            role TEXT DEFAULT 'user',
+            is_active INTEGER DEFAULT 1,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS resume_versions (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+            version_name TEXT NOT NULL,
+            target_job_title TEXT DEFAULT '',
+            company TEXT DEFAULT '',
+            jd_id INTEGER REFERENCES job_descriptions(id) ON DELETE SET NULL,
+            jd_text TEXT DEFAULT '',
+            template_key TEXT DEFAULT 'executive',
+            accent_key TEXT DEFAULT 'yellow',
+            content_json TEXT NOT NULL,
+            skill_match_json TEXT DEFAULT '{}',
+            ats_report_json TEXT DEFAULT '{}',
+            optimization_mode TEXT DEFAULT 'deterministic',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS audit_reports (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+            resume_label TEXT NOT NULL,
+            resume_source TEXT DEFAULT 'upload',
+            resume_version_id INTEGER REFERENCES resume_versions(id) ON DELETE SET NULL,
+            resume_text TEXT DEFAULT '',
+            parsed_resume_json TEXT DEFAULT '{}',
+            jd_id INTEGER REFERENCES job_descriptions(id) ON DELETE SET NULL,
+            jd_text TEXT DEFAULT '',
+            jd_match_score DOUBLE PRECISION DEFAULT 0,
+            ats_score DOUBLE PRECISION DEFAULT 0,
+            jd_compatibility_json TEXT DEFAULT '{}',
+            ats_validation_json TEXT DEFAULT '{}',
+            keyword_analysis_json TEXT DEFAULT '{}',
+            issues_json TEXT DEFAULT '[]',
+            matched_skills_json TEXT DEFAULT '[]',
+            missing_skills_json TEXT DEFAULT '[]',
+            recommendations_json TEXT DEFAULT '[]',
+            optimized_version_id INTEGER REFERENCES resume_versions(id) ON DELETE SET NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS subscription_plans (
+            id SERIAL PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            monthly_price_inr INTEGER NOT NULL DEFAULT 0,
+            yearly_price_inr INTEGER NOT NULL DEFAULT 0,
+            limits_json TEXT NOT NULL DEFAULT '{}',
+            features_json TEXT NOT NULL DEFAULT '[]',
+            is_active INTEGER NOT NULL DEFAULT 1,
+            updated_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS user_subscriptions (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            plan_code TEXT NOT NULL REFERENCES subscription_plans(code),
+            status TEXT NOT NULL DEFAULT 'active',
+            billing_cycle TEXT NOT NULL DEFAULT 'monthly',
+            razorpay_subscription_id TEXT DEFAULT '',
+            razorpay_order_id TEXT DEFAULT '',
+            razorpay_payment_id TEXT DEFAULT '',
+            current_period_end TEXT DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS payment_transactions (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            plan_code TEXT NOT NULL,
+            billing_cycle TEXT NOT NULL DEFAULT 'monthly',
+            amount_inr INTEGER NOT NULL,
+            currency TEXT NOT NULL DEFAULT 'INR',
+            gateway TEXT NOT NULL DEFAULT 'razorpay',
+            razorpay_order_id TEXT UNIQUE,
+            razorpay_payment_id TEXT DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'created',
+            meta_json TEXT DEFAULT '{}',
+            admin_email_sent_at TEXT DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS payment_webhook_events (
+            id SERIAL PRIMARY KEY,
+            event_id TEXT NOT NULL UNIQUE,
+            event_type TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            processed_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS usage_records (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            feature_key TEXT NOT NULL,
+            period_ym TEXT NOT NULL,
+            count INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL,
+            UNIQUE(user_id, feature_key, period_ym)
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS applications (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+            company TEXT NOT NULL,
+            job_title TEXT NOT NULL,
+            job_description TEXT DEFAULT '',
+            resume_version_id INTEGER REFERENCES resume_versions(id) ON DELETE SET NULL,
+            application_date TEXT DEFAULT '',
+            application_url TEXT DEFAULT '',
+            interview_date TEXT DEFAULT '',
+            notes TEXT DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'Interested',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS interview_sessions (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+            role_title TEXT NOT NULL,
+            company TEXT DEFAULT '',
+            experience_level TEXT DEFAULT 'fresher',
+            interview_type TEXT DEFAULT 'technical',
+            questions_json TEXT DEFAULT '[]',
+            evaluation_json TEXT DEFAULT '{}',
+            overall_score DOUBLE PRECISION DEFAULT 0,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS admin_audit_logs (
+            id SERIAL PRIMARY KEY,
+            admin_user_id INTEGER,
+            action TEXT NOT NULL,
+            target TEXT DEFAULT '',
+            details_json TEXT DEFAULT '{}',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS user_profiles (
+            user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            profile_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS idx_user_subs_user ON user_subscriptions(user_id)",
+        "CREATE INDEX IF NOT EXISTS idx_tx_user ON payment_transactions(user_id)",
+        "CREATE INDEX IF NOT EXISTS idx_tx_order ON payment_transactions(razorpay_order_id)",
+        "CREATE INDEX IF NOT EXISTS idx_usage_lookup ON usage_records(user_id, feature_key, period_ym)",
+        "CREATE INDEX IF NOT EXISTS idx_apps_status ON applications(status)",
+        "CREATE INDEX IF NOT EXISTS idx_resume_versions_user ON resume_versions(user_id)",
+        "CREATE INDEX IF NOT EXISTS idx_audit_reports_user ON audit_reports(user_id)",
+    ]
+    with get_connection() as conn:
+        for stmt in ddl_statements:
+            conn.execute(stmt)
+        # Idempotent migrations for pre-existing tables
+        _ensure_pg_column(conn, "resume_versions", "user_id", "INTEGER")
+        _ensure_pg_column(conn, "audit_reports", "user_id", "INTEGER")
+        _ensure_pg_column(conn, "user_subscriptions", "razorpay_order_id", "TEXT DEFAULT ''")
+        _ensure_pg_column(conn, "user_subscriptions", "razorpay_payment_id", "TEXT DEFAULT ''")
+        _ensure_pg_column(conn, "payment_transactions", "admin_email_sent_at", "TEXT DEFAULT ''")
+        _seed_default_plans(conn, now)
+        conn.commit()
+
+
+def _init_sqlite_db(now):
     with get_connection() as conn:
         conn.executescript(
             """
@@ -221,6 +737,8 @@ def init_db():
                 status TEXT NOT NULL DEFAULT 'active',
                 billing_cycle TEXT NOT NULL DEFAULT 'monthly',
                 razorpay_subscription_id TEXT DEFAULT '',
+                razorpay_order_id TEXT DEFAULT '',
+                razorpay_payment_id TEXT DEFAULT '',
                 current_period_end TEXT DEFAULT '',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL,
@@ -240,6 +758,7 @@ def init_db():
                 razorpay_payment_id TEXT DEFAULT '',
                 status TEXT NOT NULL DEFAULT 'created',
                 meta_json TEXT DEFAULT '{}',
+                admin_email_sent_at TEXT DEFAULT '',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -314,35 +833,35 @@ def init_db():
 
             CREATE INDEX IF NOT EXISTS idx_user_subs_user ON user_subscriptions(user_id);
             CREATE INDEX IF NOT EXISTS idx_tx_user ON payment_transactions(user_id);
+            CREATE INDEX IF NOT EXISTS idx_tx_order ON payment_transactions(razorpay_order_id);
             CREATE INDEX IF NOT EXISTS idx_usage_lookup ON usage_records(user_id, feature_key, period_ym);
             CREATE INDEX IF NOT EXISTS idx_apps_status ON applications(status);
             """
         )
 
-        # Safe non-destructive migrations for per-account ownership
-        _ensure_column(conn, "resume_versions", "user_id", "INTEGER")
-        _ensure_column(conn, "audit_reports", "user_id", "INTEGER")
+        # Safe non-destructive migrations for existing SQLite files
+        _ensure_sqlite_column(conn, "resume_versions", "user_id", "INTEGER")
+        _ensure_sqlite_column(conn, "audit_reports", "user_id", "INTEGER")
+        _ensure_sqlite_column(conn, "user_subscriptions", "razorpay_order_id", "TEXT DEFAULT ''")
+        _ensure_sqlite_column(conn, "user_subscriptions", "razorpay_payment_id", "TEXT DEFAULT ''")
+        _ensure_sqlite_column(conn, "payment_transactions", "admin_email_sent_at", "TEXT DEFAULT ''")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_resume_versions_user ON resume_versions(user_id);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_audit_reports_user ON audit_reports(user_id);")
 
-        # Seed default configurable plans without overwriting admin edits
-        for plan in DEFAULT_PLANS:
-            conn.execute(
-                """
-                INSERT OR IGNORE INTO subscription_plans (
-                    code, name, monthly_price_inr, yearly_price_inr,
-                    limits_json, features_json, is_active, updated_at
-                )
-                VALUES (?, ?, ?, ?, ?, ?, 1, ?)
-                """,
-                (
-                    plan["code"],
-                    plan["name"],
-                    plan["monthly_price_inr"],
-                    plan["yearly_price_inr"],
-                    json.dumps(plan["limits"]),
-                    json.dumps(plan["features"]),
-                    now,
-                ),
-            )
+        _seed_default_plans(conn, now)
         conn.commit()
+
+
+def init_db(force=False):
+    """Create all tables and seed configurable SaaS plans idempotently."""
+    pg_url = get_database_url()
+    cache_key = ("postgres", pg_url) if pg_url else ("sqlite", str(DB_PATH))
+    if not force and cache_key in _INIT_DONE_KEYS:
+        if pg_url or DB_PATH.exists():
+            return
+    now = datetime.now(timezone.utc).isoformat()
+    if pg_url:
+        _init_postgres_db(now)
+    else:
+        _init_sqlite_db(now)
+    _INIT_DONE_KEYS.add(cache_key)

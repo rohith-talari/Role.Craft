@@ -103,7 +103,7 @@ class AuthService:
             profile_row = conn.execute("SELECT profile_json, updated_at FROM user_profiles WHERE user_id = ?", (uid,)).fetchone()
             resumes = conn.execute("SELECT id, version_name, target_job_title, company, template_key, optimization_mode, created_at, updated_at FROM resume_versions WHERE user_id = ? ORDER BY id DESC", (uid,)).fetchall()
             audits = conn.execute("SELECT id, resume_label, jd_match_score, ats_score, created_at FROM audit_reports WHERE user_id = ? ORDER BY id DESC", (uid,)).fetchall()
-            subs = conn.execute("SELECT plan_code, status, billing_cycle, current_period_end, created_at FROM user_subscriptions WHERE user_id = ?", (uid,)).fetchall()
+            subs = conn.execute("SELECT plan_code, status, billing_cycle, razorpay_order_id, razorpay_payment_id, current_period_end, created_at FROM user_subscriptions WHERE user_id = ? ORDER BY id DESC", (uid,)).fetchall()
             txs = conn.execute("SELECT plan_code, billing_cycle, amount_inr, currency, gateway, razorpay_order_id, razorpay_payment_id, status, created_at FROM payment_transactions WHERE user_id = ? ORDER BY id DESC", (uid,)).fetchall()
             apps = conn.execute("SELECT company, job_title, status, application_date, notes, created_at FROM applications WHERE user_id = ?", (uid,)).fetchall()
             usage = conn.execute("SELECT feature_key, period_ym, count FROM usage_records WHERE user_id = ?", (uid,)).fetchall()

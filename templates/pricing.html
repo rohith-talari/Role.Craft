@@ -61,8 +61,8 @@
           <div>
             <strong>{{ tx.plan_code|replace('_', ' ')|title }} ({{ tx.billing_cycle|title }}) &mdash; ₹{{ tx.amount_inr }} {{ tx.currency }}</strong>
             <div class="version-meta">
-              Order: {{ tx.razorpay_order_id or 'N/A' }}
-              {% if tx.razorpay_payment_id %} &bull; Payment: {{ tx.razorpay_payment_id }}{% endif %}
+              Order ID: {{ tx.razorpay_order_id or 'N/A' }}
+              {% if tx.razorpay_payment_id %} &bull; Transaction ID: {{ tx.razorpay_payment_id }}{% endif %}
               &bull; {{ tx.created_at[:10] }}
             </div>
           </div>
@@ -80,12 +80,15 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
   (function () {
     'use strict';
     var cycle = 'monthly';
     var btnM = document.getElementById('bill-monthly');
     var btnY = document.getElementById('bill-yearly');
+    var prefillName = {{ (current_user.full_name if current_user else '')|tojson }};
+    var prefillEmail = {{ (current_user.email if current_user else '')|tojson }};
 
     function setCycle(c) {
       cycle = c;
@@ -101,6 +104,7 @@
     document.querySelectorAll('.btn-upgrade-plan').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var planCode = btn.getAttribute('data-plan');
+        btn.disabled = true;
         fetch('/api/payments/create-order', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -112,8 +116,46 @@
               if (window.showToast) window.showToast(res.body.error || 'Could not start checkout.', 'error');
               return;
             }
-            if (window.showToast) window.showToast('Razorpay order created: ' + res.body.order_id, 'success');
-          });
+            var data = res.body;
+            if (typeof window.Razorpay === 'function') {
+              var rzp = new window.Razorpay({
+                key: data.key_id,
+                amount: data.amount_paise,
+                currency: data.currency || 'INR',
+                name: 'Rolecraft',
+                description: (data.plan_name || data.plan_code) + ' (' + data.billing_cycle + ')',
+                order_id: data.order_id,
+                prefill: { name: prefillName, email: prefillEmail },
+                handler: function (response) {
+                  fetch('/api/payments/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      razorpay_order_id: response.razorpay_order_id,
+                      razorpay_payment_id: response.razorpay_payment_id,
+                      razorpay_signature: response.razorpay_signature
+                    })
+                  })
+                    .then(function (vr) { return vr.json().then(function (vj) { return { ok: vr.ok, body: vj }; }); })
+                    .then(function (vres) {
+                      if (!vres.ok) {
+                        if (window.showToast) window.showToast(vres.body.error || 'Payment verification failed.', 'error');
+                        return;
+                      }
+                      if (window.showToast) window.showToast('Subscription activated! Order: ' + (vres.body.order_id || data.order_id), 'success');
+                      window.setTimeout(function () { window.location.reload(); }, 900);
+                    });
+                }
+              });
+              rzp.on('payment.failed', function () {
+                if (window.showToast) window.showToast('Payment failed or cancelled. No active plan was changed.', 'error');
+              });
+              rzp.open();
+            } else if (window.showToast) {
+              window.showToast('Order created: ' + data.order_id + ' (Checkout script unavailable)', 'info');
+            }
+          })
+          .finally(function () { btn.disabled = false; });
       });
     });
 

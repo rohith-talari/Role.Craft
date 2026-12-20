@@ -5,6 +5,7 @@ Security rules enforced:
 - Order amounts strictly derived from server-side DB plan pricing
 - HMAC-SHA256 signature verification using constant-time comparison
 - Idempotent webhook event recording & transactional entitlement activation
+- Backend-only admin email dispatch after verified capture (never exposed to frontend)
 """
 
 import hashlib
@@ -17,10 +18,89 @@ import requests
 
 from db import get_connection, init_db
 from services.entitlement_service import EntitlementService
+from services.notification_service import NotificationService
 
 
 class PaymentError(ValueError):
     """Raised on invalid plan, missing gateway config, or failed verification."""
+
+
+def _dispatch_payment_notification(order_id, paid_at=None, period_end=""):
+    """
+    Send backend-only payment notification email once per captured order.
+    Must never raise and must never be surfaced in frontend responses.
+    """
+    if not order_id:
+        return
+    try:
+        with get_connection() as conn:
+            tx = conn.execute(
+                """
+                SELECT id, user_id, plan_code, billing_cycle, amount_inr, currency,
+                       gateway, razorpay_order_id, razorpay_payment_id, status,
+                       meta_json, admin_email_sent_at, created_at, updated_at
+                FROM payment_transactions
+                WHERE razorpay_order_id = ?
+                """,
+                (order_id,),
+            ).fetchone()
+            if not tx or tx["status"] != "captured" or tx["admin_email_sent_at"]:
+                return
+            user = conn.execute(
+                "SELECT id, email, full_name, role, created_at FROM users WHERE id = ?",
+                (int(tx["user_id"]),),
+            ).fetchone()
+            plan = conn.execute(
+                "SELECT name FROM subscription_plans WHERE code = ?",
+                (tx["plan_code"],),
+            ).fetchone()
+            if not period_end:
+                sub = conn.execute(
+                    """
+                    SELECT current_period_end FROM user_subscriptions
+                    WHERE user_id = ? AND razorpay_order_id = ?
+                    ORDER BY id DESC LIMIT 1
+                    """,
+                    (int(tx["user_id"]), order_id),
+                ).fetchone()
+                period_end = sub["current_period_end"] if sub else ""
+
+        try:
+            meta = json.loads(tx["meta_json"] or "{}")
+        except (TypeError, ValueError):
+            meta = {}
+
+        details = {
+            "order_id": tx["razorpay_order_id"],
+            "transaction_id": tx["razorpay_payment_id"],
+            "amount_inr": tx["amount_inr"],
+            "currency": tx["currency"],
+            "gateway": tx["gateway"],
+            "status": tx["status"],
+            "receipt": meta.get("receipt", ""),
+            "plan_code": tx["plan_code"],
+            "plan_name": plan["name"] if plan else tx["plan_code"],
+            "billing_cycle": tx["billing_cycle"],
+            "paid_at": paid_at or tx["updated_at"] or tx["created_at"],
+            "current_period_end": period_end,
+            "user_id": user["id"] if user else tx["user_id"],
+            "user_name": user["full_name"] if user else "",
+            "user_email": user["email"] if user else "",
+            "user_role": user["role"] if user else "user",
+            "user_created_at": user["created_at"] if user else "",
+        }
+        result = NotificationService.send_admin_payment_email(details)
+        if result and result.get("sent"):
+            sent_ts = datetime.now(timezone.utc).isoformat()
+            with get_connection() as conn:
+                conn.execute(
+                    "UPDATE payment_transactions SET admin_email_sent_at = ? WHERE id = ?",
+                    (sent_ts, tx["id"]),
+                )
+                conn.commit()
+    except Exception:
+        # Never allow notification issues to interfere with verified payments
+        pass
 
 
 class PaymentService:
@@ -117,6 +197,10 @@ class PaymentService:
 
         now_dt = datetime.now(timezone.utc)
         now = now_dt.isoformat()
+        period_end = ""
+        plan_code = ""
+        already_processed = False
+
         with get_connection() as conn:
             tx = conn.execute(
                 "SELECT * FROM payment_transactions WHERE razorpay_order_id = ? AND user_id = ?",
@@ -125,36 +209,49 @@ class PaymentService:
             if not tx:
                 raise PaymentError("Payment order not found for this user.")
 
-            # Idempotent: already captured
+            plan_code = tx["plan_code"]
             if tx["status"] == "captured":
-                return {"already_processed": True, "plan_code": tx["plan_code"], "status": "active"}
+                already_processed = True
+            else:
+                days = 365 if tx["billing_cycle"] == "yearly" else 30
+                period_end = (now_dt + timedelta(days=days)).isoformat()
 
-            days = 365 if tx["billing_cycle"] == "yearly" else 30
-            period_end = (now_dt + timedelta(days=days)).isoformat()
-
-            conn.execute(
-                """
-                UPDATE payment_transactions
-                SET razorpay_payment_id = ?, status = 'captured', updated_at = ?
-                WHERE id = ?
-                """,
-                (payment_id, now, tx["id"]),
-            )
-            conn.execute(
-                "UPDATE user_subscriptions SET status = 'expired', updated_at = ? WHERE user_id = ? AND status = 'active'",
-                (now, int(user_id)),
-            )
-            conn.execute(
-                """
-                INSERT INTO user_subscriptions (
-                    user_id, plan_code, status, billing_cycle, current_period_end, created_at, updated_at
+                conn.execute(
+                    """
+                    UPDATE payment_transactions
+                    SET razorpay_payment_id = ?, status = 'captured', updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (payment_id, now, tx["id"]),
                 )
-                VALUES (?, ?, 'active', ?, ?, ?, ?)
-                """,
-                (int(user_id), tx["plan_code"], tx["billing_cycle"], period_end, now, now),
-            )
-            conn.commit()
-        return {"activated": True, "plan_code": tx["plan_code"], "current_period_end": period_end}
+                conn.execute(
+                    "UPDATE user_subscriptions SET status = 'expired', updated_at = ? WHERE user_id = ? AND status = 'active'",
+                    (now, int(user_id)),
+                )
+                conn.execute(
+                    """
+                    INSERT INTO user_subscriptions (
+                        user_id, plan_code, status, billing_cycle,
+                        razorpay_order_id, razorpay_payment_id, current_period_end,
+                        created_at, updated_at
+                    )
+                    VALUES (?, ?, 'active', ?, ?, ?, ?, ?, ?)
+                    """,
+                    (int(user_id), tx["plan_code"], tx["billing_cycle"], order_id, payment_id, period_end, now, now),
+                )
+                conn.commit()
+
+        # Backend-only email dispatch (idempotent; never returned to frontend)
+        _dispatch_payment_notification(order_id, paid_at=now, period_end=period_end)
+
+        if already_processed:
+            return {"already_processed": True, "plan_code": plan_code, "order_id": order_id, "status": "active"}
+        return {
+            "activated": True,
+            "plan_code": plan_code,
+            "order_id": order_id,
+            "current_period_end": period_end,
+        }
 
     @staticmethod
     def handle_webhook(raw_body_bytes, signature_header, event_id=""):
@@ -169,7 +266,10 @@ class PaymentService:
         payload = json.loads(raw_body_bytes.decode("utf-8"))
         event_type = payload.get("event", "")
         ev_id = event_id or hashlib.sha256(raw_body_bytes).hexdigest()[:40]
-        now = datetime.now(timezone.utc).isoformat()
+        now_dt = datetime.now(timezone.utc)
+        now = now_dt.isoformat()
+        notify_order_id = ""
+        notify_period_end = ""
 
         with get_connection() as conn:
             # Idempotency check
@@ -187,10 +287,44 @@ class PaymentService:
             payment_id = entity.get("id", "")
 
             if event_type == "payment.captured" and order_id:
-                conn.execute(
-                    "UPDATE payment_transactions SET razorpay_payment_id = ?, status = 'captured', updated_at = ? WHERE razorpay_order_id = ?",
-                    (payment_id, now, order_id),
-                )
+                tx = conn.execute(
+                    "SELECT * FROM payment_transactions WHERE razorpay_order_id = ?",
+                    (order_id,),
+                ).fetchone()
+                if tx:
+                    already_captured = tx["status"] == "captured"
+                    conn.execute(
+                        "UPDATE payment_transactions SET razorpay_payment_id = ?, status = 'captured', updated_at = ? WHERE id = ?",
+                        (payment_id or tx["razorpay_payment_id"], now, tx["id"]),
+                    )
+                    if not already_captured:
+                        days = 365 if tx["billing_cycle"] == "yearly" else 30
+                        notify_period_end = (now_dt + timedelta(days=days)).isoformat()
+                        conn.execute(
+                            "UPDATE user_subscriptions SET status = 'expired', updated_at = ? WHERE user_id = ? AND status = 'active'",
+                            (now, int(tx["user_id"])),
+                        )
+                        conn.execute(
+                            """
+                            INSERT INTO user_subscriptions (
+                                user_id, plan_code, status, billing_cycle,
+                                razorpay_order_id, razorpay_payment_id, current_period_end,
+                                created_at, updated_at
+                            )
+                            VALUES (?, ?, 'active', ?, ?, ?, ?, ?, ?)
+                            """,
+                            (
+                                int(tx["user_id"]),
+                                tx["plan_code"],
+                                tx["billing_cycle"],
+                                order_id,
+                                payment_id or tx["razorpay_payment_id"],
+                                notify_period_end,
+                                now,
+                                now,
+                            ),
+                        )
+                    notify_order_id = order_id
             elif event_type == "payment.failed" and order_id:
                 conn.execute(
                     "UPDATE payment_transactions SET status = 'failed', updated_at = ? WHERE razorpay_order_id = ? AND status != 'captured'",
@@ -202,6 +336,11 @@ class PaymentService:
                     (now, payment_id),
                 )
             conn.commit()
+
+        # Backend-only email dispatch (idempotent; skips if already sent during /api/payments/verify)
+        if notify_order_id:
+            _dispatch_payment_notification(notify_order_id, paid_at=now, period_end=notify_period_end)
+
         return {"processed": True, "event_id": ev_id, "event_type": event_type}
 
     @staticmethod
@@ -228,7 +367,13 @@ class PaymentService:
         init_db()
         with get_connection() as conn:
             rows = conn.execute(
-                "SELECT plan_code, billing_cycle, amount_inr, currency, gateway, razorpay_order_id, razorpay_payment_id, status, created_at FROM payment_transactions WHERE user_id = ? ORDER BY id DESC",
+                """
+                SELECT plan_code, billing_cycle, amount_inr, currency, gateway,
+                       razorpay_order_id, razorpay_payment_id, status, created_at
+                FROM payment_transactions
+                WHERE user_id = ?
+                ORDER BY id DESC
+                """,
                 (int(user_id),),
             ).fetchall()
         return [dict(r) for r in rows]

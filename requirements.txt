@@ -3,6 +3,7 @@ pdfkit>=1.0.0
 requests>=2.31.0
 beautifulsoup4>=4.12.0
 PyPDF2>=3.0.0
+pg8000>=1.31.0
 # Optional heavy dependencies (omitted from default install so Vercel stays under 250 MB):
 # spacy>=3.7.0
 # pymupdf>=1.24.0

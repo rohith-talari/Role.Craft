@@ -108,6 +108,8 @@ class EntitlementService:
             "billing_cycle": row["billing_cycle"],
             "current_period_end": row["current_period_end"],
             "razorpay_subscription_id": row["razorpay_subscription_id"],
+            "razorpay_order_id": row["razorpay_order_id"],
+            "razorpay_payment_id": row["razorpay_payment_id"],
             "plan": plan,
         }
 

@@ -29,7 +29,7 @@ class AdminAnalyticsService:
             interviews_cnt = conn.execute("SELECT COUNT(*) FROM interview_sessions").fetchone()[0]
             apps_cnt = conn.execute("SELECT COUNT(*) FROM applications").fetchone()[0]
             recent_txs = conn.execute(
-                "SELECT id, plan_code, billing_cycle, amount_inr, status, created_at FROM payment_transactions ORDER BY id DESC LIMIT 15"
+                "SELECT id, plan_code, billing_cycle, amount_inr, razorpay_order_id, razorpay_payment_id, status, created_at FROM payment_transactions ORDER BY id DESC LIMIT 15"
             ).fetchall()
 
         return {

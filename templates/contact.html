@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Contact | Rolecraft{% endblock %}
+
+{% block content %}
+<header class="hero" style="background: var(--green);">
+  <div class="pattern-dots" aria-hidden="true"></div>
+  <div class="container container-narrow">
+    <div class="hero-content">
+      <span class="badge badge-yellow mb-xs">Get in Touch</span>
+      <h1 class="hero-title" style="font-size: clamp(2rem, 5vw, 3.2rem);">CONTACT</h1>
+      <p class="hero-subtitle">Send feedback, bug reports, or collaboration ideas directly to <strong>talarirohith001@gmail.com</strong>.</p>
+    </div>
+  </div>
+</header>
+
+<section class="studio-wrap">
+  <div class="container container-narrow">
+    <div class="card card-lg">
+      <div class="field">
+        <label class="nb-label" for="contact-subject">Subject</label>
+        <input class="nb-input" type="text" id="contact-subject" value="Rolecraft Inquiry" placeholder="Subject">
+      </div>
+      <div class="field">
+        <label class="nb-label" for="contact-body">Message</label>
+        <textarea class="nb-textarea" id="contact-body" rows="4" placeholder="Write your message here..."></textarea>
+      </div>
+
+      <div class="action-grid-2 mt-sm">
+        <a id="btn-gmail-compose" class="btn btn-yellow" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=talarirohith001@gmail.com&amp;su=Rolecraft%20Inquiry" target="_blank" rel="noopener noreferrer">Open Gmail Compose &nearr;</a>
+        <a id="btn-outlook-compose" class="btn btn-blue" href="https://outlook.live.com/mail/0/deeplink/compose?to=talarirohith001@gmail.com&amp;subject=Rolecraft%20Inquiry" target="_blank" rel="noopener noreferrer">Open Outlook Compose &nearr;</a>
+        <a id="btn-mailto-compose" class="btn" href="mailto:talarirohith001@gmail.com?subject=Rolecraft%20Inquiry">Open Default Mail App</a>
+        <button type="button" class="btn btn-pink" id="btn-copy-email">Copy Email Address</button>
+      </div>
+
+      <p class="hint mt-sm">Direct email: <strong id="contact-email-text">talarirohith001@gmail.com</strong></p>
+
+      <div class="mt-md">
+        <a href="{{ url_for('index') }}" class="btn btn-sm">&larr; Back to Builder</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    'use strict';
+    var TO = 'talarirohith001@gmail.com';
+    var subjEl = document.getElementById('contact-subject');
+    var bodyEl = document.getElementById('contact-body');
+    var gmailBtn = document.getElementById('btn-gmail-compose');
+    var outlookBtn = document.getElementById('btn-outlook-compose');
+    var mailtoBtn = document.getElementById('btn-mailto-compose');
+    var copyBtn = document.getElementById('btn-copy-email');
+
+    function syncLinks() {
+      var su = encodeURIComponent((subjEl.value || 'Rolecraft Inquiry').trim());
+      var body = encodeURIComponent((bodyEl.value || '').trim());
+      gmailBtn.href = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(TO) + '&su=' + su + (body ? '&body=' + body : '');
+      outlookBtn.href = 'https://outlook.live.com/mail/0/deeplink/compose?to=' + encodeURIComponent(TO) + '&subject=' + su + (body ? '&body=' + body : '');
+      mailtoBtn.href = 'mailto:' + TO + '?subject=' + su + (body ? '&body=' + body : '');
+    }
+
+    subjEl.addEventListener('input', syncLinks);
+    bodyEl.addEventListener('input', syncLinks);
+    syncLinks();
+
+    copyBtn.addEventListener('click', function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(TO).then(function () {
+          if (window.showToast) window.showToast('Copied ' + TO, 'success');
+        });
+      } else {
+        if (window.showToast) window.showToast(TO, 'info');
+      }
+    });
+  })();
+</script>
+{% endblock %}

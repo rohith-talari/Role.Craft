@@ -645,5 +645,11 @@ def privacy_page():
     return render_template("privacy.html")
 
 
+@app.route("/contact", methods=["GET"])
+def contact_page():
+    """Effective Contact page with Gmail, Outlook, Default Mail App, and copy options."""
+    return render_template("contact.html")
+
+
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

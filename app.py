@@ -2,7 +2,7 @@ import json
 import os
 import re
 from datetime import timedelta
-from flask import Flask, jsonify, make_response, render_template, request, session
+from flask import Flask, jsonify, make_response, redirect, render_template, request, session
 
 from db import get_storage_status, init_db
 from skills_extractor import analyze_resume, parse_skills_list
@@ -26,6 +26,7 @@ from services.auth_service import AuthService, AuthError
 from services.entitlement_service import EntitlementService
 from services.payment_service import PaymentService, PaymentError
 from services.admin_analytics_service import AdminAnalyticsService
+from services.object_storage_service import ObjectStorageService
 from services.resume_truth_service import ResumeTruthService
 from services.project_enhancement_service import ProjectEnhancementService
 from services.career_intelligence_service import (
@@ -579,6 +580,8 @@ def api_audit_analyze():
     Analyze an uploaded PDF/DOCX resume or a saved resume version/master profile
     against a pasted or saved Job Description.
     """
+    storage_object_key = ""
+    uid = _current_user_id()
     if request.files and "resume_file" in request.files and request.files["resume_file"].filename:
         f = request.files["resume_file"]
         file_bytes = f.read()
@@ -590,6 +593,14 @@ def api_audit_analyze():
             parsed_resume = ResumeParserService.parse_upload(file_bytes, f.filename)
         except ResumeParseError as exc:
             return jsonify({"error": str(exc)}), 400
+        if ObjectStorageService.is_configured() and file_bytes:
+            try:
+                obj_key = ObjectStorageService.build_resume_key(f.filename, user_id=uid)
+                content_type = f.mimetype or "application/octet-stream"
+                ObjectStorageService.put_object(obj_key, file_bytes, content_type=content_type)
+                storage_object_key = obj_key
+            except Exception:
+                storage_object_key = ""
         resume_label = f.filename
         resume_source = "upload"
         resume_version_id = None
@@ -629,7 +640,8 @@ def api_audit_analyze():
         jd_id=jd_id,
         resume_version_id=resume_version_id,
         use_ai=use_ai,
-        user_id=_current_user_id(),
+        storage_object_key=storage_object_key,
+        user_id=uid,
     )
     return jsonify({"report": report, "ai_status": get_ai_status()})
 
@@ -666,15 +678,36 @@ def api_audit_report_detail(report_id):
     """Retrieve or delete a saved Resume Audit report scoped to current account."""
     uid = _current_user_id()
     if request.method == "DELETE":
+        existing = AuditReportService.get_report(report_id, user_id=uid)
         ok = AuditReportService.delete_report(report_id, user_id=uid)
         if not ok:
             return jsonify({"error": "Audit report not found."}), 404
+        obj_key = (existing or {}).get("storage_object_key", "")
+        if obj_key and ObjectStorageService.is_configured():
+            try:
+                ObjectStorageService.delete_object(obj_key)
+            except Exception:
+                pass
         return jsonify({"deleted": True, "id": report_id})
 
     rep = AuditReportService.get_report(report_id, user_id=uid)
     if not rep:
         return jsonify({"error": "Audit report not found."}), 404
     return jsonify({"report": rep})
+
+
+@app.route("/api/audit/reports/<int:report_id>/file", methods=["GET"])
+def api_audit_report_file(report_id):
+    """Redirect owner to a short-lived presigned private Neon Object Storage URL."""
+    uid = _current_user_id()
+    rep = AuditReportService.get_report(report_id, user_id=uid)
+    if not rep:
+        return jsonify({"error": "Audit report not found."}), 404
+    obj_key = rep.get("storage_object_key", "")
+    if not obj_key or not ObjectStorageService.is_configured():
+        return jsonify({"error": "No stored file available for this audit report."}), 404
+    signed_url = ObjectStorageService.presign_get_url(obj_key, expires_in=300)
+    return redirect(signed_url, code=302)
 
 
 @app.route("/terms", methods=["GET"])

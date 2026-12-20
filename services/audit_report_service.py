@@ -17,6 +17,7 @@ def _row_to_dict(row, include_full=True):
         "jd_match_score": row["jd_match_score"],
         "ats_score": row["ats_score"],
         "optimized_version_id": row["optimized_version_id"],
+        "storage_object_key": row["storage_object_key"] if "storage_object_key" in row.keys() else "",
         "created_at": row["created_at"],
     }
     if include_full:
@@ -56,6 +57,7 @@ class AuditReportService:
         jd_id=None,
         resume_version_id=None,
         optimized_version_id=None,
+        storage_object_key="",
         user_id=None,
     ):
         init_db()
@@ -68,9 +70,9 @@ class AuditReportService:
                     parsed_resume_json, jd_id, jd_text, jd_match_score, ats_score,
                     jd_compatibility_json, ats_validation_json, keyword_analysis_json,
                     issues_json, matched_skills_json, missing_skills_json,
-                    recommendations_json, optimized_version_id, created_at
+                    recommendations_json, optimized_version_id, storage_object_key, created_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     int(user_id) if user_id else None,
@@ -91,6 +93,7 @@ class AuditReportService:
                     json.dumps((jd_compat or {}).get("missing_skills", [])),
                     json.dumps(recommendations or []),
                     optimized_version_id,
+                    (storage_object_key or "")[:500],
                     now,
                 ),
             )

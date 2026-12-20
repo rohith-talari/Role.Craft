@@ -506,6 +506,7 @@ def _init_postgres_db(now):
             missing_skills_json TEXT DEFAULT '[]',
             recommendations_json TEXT DEFAULT '[]',
             optimized_version_id INTEGER REFERENCES resume_versions(id) ON DELETE SET NULL,
+            storage_object_key TEXT DEFAULT '',
             created_at TEXT NOT NULL
         )
         """,
@@ -637,6 +638,7 @@ def _init_postgres_db(now):
         # Idempotent migrations for pre-existing tables
         _ensure_pg_column(conn, "resume_versions", "user_id", "INTEGER")
         _ensure_pg_column(conn, "audit_reports", "user_id", "INTEGER")
+        _ensure_pg_column(conn, "audit_reports", "storage_object_key", "TEXT DEFAULT ''")
         _ensure_pg_column(conn, "user_subscriptions", "razorpay_order_id", "TEXT DEFAULT ''")
         _ensure_pg_column(conn, "user_subscriptions", "razorpay_payment_id", "TEXT DEFAULT ''")
         _ensure_pg_column(conn, "payment_transactions", "admin_email_sent_at", "TEXT DEFAULT ''")
@@ -700,6 +702,7 @@ def _init_sqlite_db(now):
                 missing_skills_json TEXT DEFAULT '[]',
                 recommendations_json TEXT DEFAULT '[]',
                 optimized_version_id INTEGER,
+                storage_object_key TEXT DEFAULT '',
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (jd_id) REFERENCES job_descriptions(id) ON DELETE SET NULL,
                 FOREIGN KEY (resume_version_id) REFERENCES resume_versions(id) ON DELETE SET NULL,
@@ -842,6 +845,7 @@ def _init_sqlite_db(now):
         # Safe non-destructive migrations for existing SQLite files
         _ensure_sqlite_column(conn, "resume_versions", "user_id", "INTEGER")
         _ensure_sqlite_column(conn, "audit_reports", "user_id", "INTEGER")
+        _ensure_sqlite_column(conn, "audit_reports", "storage_object_key", "TEXT DEFAULT ''")
         _ensure_sqlite_column(conn, "user_subscriptions", "razorpay_order_id", "TEXT DEFAULT ''")
         _ensure_sqlite_column(conn, "user_subscriptions", "razorpay_payment_id", "TEXT DEFAULT ''")
         _ensure_sqlite_column(conn, "payment_transactions", "admin_email_sent_at", "TEXT DEFAULT ''")

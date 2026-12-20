@@ -122,7 +122,26 @@ class AuthService:
     @staticmethod
     def delete_account(user_id):
         init_db()
+        uid = int(user_id)
+        object_keys = []
         with get_connection() as conn:
-            cur = conn.execute("DELETE FROM users WHERE id = ?", (int(user_id),))
+            rows = conn.execute(
+                "SELECT storage_object_key FROM audit_reports WHERE user_id = ? AND storage_object_key IS NOT NULL AND storage_object_key != ''",
+                (uid,),
+            ).fetchall()
+            object_keys = [r["storage_object_key"] for r in rows]
+            cur = conn.execute("DELETE FROM users WHERE id = ?", (uid,))
             conn.commit()
-            return cur.rowcount > 0
+            deleted = cur.rowcount > 0
+        if deleted and object_keys:
+            try:
+                from services.object_storage_service import ObjectStorageService
+                if ObjectStorageService.is_configured():
+                    for key in object_keys:
+                        try:
+                            ObjectStorageService.delete_object(key)
+                        except Exception:
+                            pass
+            except Exception:
+                pass
+        return deleted

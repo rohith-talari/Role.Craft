@@ -56,7 +56,7 @@ class ResumeAuditService:
     """High-level coordinator for Resume Audit & ATS Intelligence."""
 
     @staticmethod
-    def run_audit(parsed_resume, resume_label, resume_source="upload", jd_text="", jd_id=None, resume_version_id=None, use_ai=True, user_id=None):
+    def run_audit(parsed_resume, resume_label, resume_source="upload", jd_text="", jd_id=None, resume_version_id=None, use_ai=True, storage_object_key="", user_id=None):
         clean_jd = (jd_text or "").strip()
         parsed_jd = None
         saved_jd_id = jd_id
@@ -107,6 +107,7 @@ class ResumeAuditService:
             recommendations=recommendations,
             jd_id=saved_jd_id,
             resume_version_id=resume_version_id,
+            storage_object_key=storage_object_key,
             user_id=user_id,
         )
         report["parsed_jd"] = parsed_jd

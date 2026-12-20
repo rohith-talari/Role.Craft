@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Career Hub | Rolecraft{% endblock %}
+
+{% block content %}
+<header class="hero" style="background: var(--blue);">
+  <div class="pattern-dots" aria-hidden="true"></div>
+  <div class="container container-wide">
+    <div class="hero-content">
+      <span class="badge badge-yellow mb-xs">Rolecraft 2.0</span>
+      <h1 class="hero-title" style="font-size: clamp(2rem, 4.8vw, 3.3rem);">CAREER INTELLIGENCE HUB</h1>
+      <p class="hero-subtitle">Fact-check claims, enhance projects, simulate recruiter reviews, optimize LinkedIn &amp; GitHub, map skill gaps, practice interviews, and track applications.</p>
+    </div>
+  </div>
+</header>
+
+<section class="studio-wrap">
+  <div class="container container-wide" style="display:flex; flex-direction:column; gap:1.25rem;">
+    <!-- MODULE 2: RESUME TRUTH ENGINE -->
+    <details class="nb-details" open>
+      <summary>01 &mdash; Resume Truth Engine (Factual Verification)</summary>
+      <div class="nb-details-body">
+        <p class="hint mb-sm">Checks claims line-by-line against your saved Master Profile. Never fabricates skills, dates, or numbers.</p>
+        <div class="field">
+          <label class="nb-label" for="truth-text">Paste Resume Claims / Bullets to Verify</label>
+          <textarea class="nb-textarea" id="truth-text" rows="4" placeholder="Paste bullets or summary claims to check against your saved profile..."></textarea>
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" id="btn-run-truth">Verify Claims</button>
+        <div id="truth-output" class="intel-panel" hidden></div>
+      </div>
+    </details>
+
+    <!-- MODULE 3: AI PROJECT DESCRIPTION ENHANCER -->
+    <details class="nb-details">
+      <summary>02 &mdash; AI Project Description Enhancer</summary>
+      <div class="nb-details-body">
+        <div class="field-grid-2">
+          <div class="field"><label class="nb-label" for="pe-name">Project Name</label><input class="nb-input" id="pe-name" placeholder="Project Title"></div>
+          <div class="field"><label class="nb-label" for="pe-tech">Technologies Used</label><input class="nb-input" id="pe-tech" placeholder="Python, FastAPI, Docker"></div>
+          <div class="field"><label class="nb-label" for="pe-github">GitHub Link</label><input class="nb-input" id="pe-github" placeholder="github.com/you/project"></div>
+          <div class="field"><label class="nb-label" for="pe-demo">Live Demo Link</label><input class="nb-input" id="pe-demo" placeholder="https://demo.example.com"></div>
+        </div>
+        <div class="field"><label class="nb-label" for="pe-obj">Objective</label><input class="nb-input" id="pe-obj" placeholder="What problem does this project solve?"></div>
+        <div class="field"><label class="nb-label" for="pe-impl">Actual Implementation &amp; Contribution</label><textarea class="nb-textarea" id="pe-impl" rows="2" placeholder="What you actually built..."></textarea></div>
+        <div class="field-grid-2">
+          <div class="field"><label class="nb-label" for="pe-chal">Challenges Solved</label><input class="nb-input" id="pe-chal" placeholder="Key bug or bottleneck solved"></div>
+          <div class="field"><label class="nb-label" for="pe-res">Actual Results</label><input class="nb-input" id="pe-res" placeholder="Verified outcome or metric"></div>
+        </div>
+        <button type="button" class="btn btn-sm btn-yellow" id="btn-run-pe">Enhance Project Copy</button>
+        <div id="pe-output" class="intel-panel" hidden></div>
+      </div>
+    </details>
+
+    <!-- MODULE 4: RECRUITER PERSPECTIVE SIMULATOR -->
+    <details class="nb-details">
+      <summary>03 &mdash; Recruiter Perspective Simulator (3 Lenses)</summary>
+      <div class="nb-details-body">
+        <p class="hint mb-sm">Evaluates your saved Master Profile from three independent perspectives: Recruiter, Technical Interviewer, and ATS Parser.</p>
+        <button type="button" class="btn btn-sm btn-blue" id="btn-run-recruiter">Simulate 3 Reviews</button>
+        <div id="recruiter-output" class="intel-panel" hidden></div>
+      </div>
+    </details>
+
+    <!-- MODULE 5: LINKEDIN OPTIMIZER -->
+    <details class="nb-details">
+      <summary>04 &mdash; LinkedIn Profile Optimizer</summary>
+      <div class="nb-details-body">
+        <div class="skill-input-row mb-sm">
+          <input class="nb-input" id="li-role" placeholder="Target Role (e.g. AI/ML Engineer)">
+          <button type="button" class="btn btn-sm btn-green" id="btn-run-li">Generate Copy</button>
+        </div>
+        <div id="li-output" class="intel-panel" hidden></div>
+      </div>
+    </details>
+
+    <!-- MODULE 6: GITHUB PROFILE ANALYZER -->
+    <details class="nb-details">
+      <summary>05 &mdash; GitHub Public Profile Analyzer</summary>
+      <div class="nb-details-body">
+        <div class="skill-input-row mb-sm">
+          <input class="nb-input" id="gh-url" placeholder="GitHub username or URL (e.g. github.com/yourusername)">
+          <button type="button" class="btn btn-sm btn-primary" id="btn-run-gh">Analyze Profile</button>
+        </div>
+        <div id="gh-output" class="intel-panel" hidden></div>
+      </div>
+    </details>
+
+    <!-- MODULE 7: CAREER GAP ANALYZER -->
+    <details class="nb-details">
+      <summary>06 &mdash; Career Gap Analyzer &amp; Learning Roadmap</summary>
+      <div class="nb-details-body">
+        <div class="field-grid-2">
+          <div class="field"><label class="nb-label" for="gap-role">Target Role</label><input class="nb-input" id="gap-role" placeholder="AI/ML Engineer, Backend Engineer, Data Analyst..."></div>
+          <div class="field"><label class="nb-label" for="gap-jd">Optional Target JD</label><input class="nb-input" id="gap-jd" placeholder="Paste key JD requirements (optional)"></div>
+        </div>
+        <button type="button" class="btn btn-sm btn-yellow" id="btn-run-gap">Build Gap Roadmap</button>
+        <div id="gap-output" class="intel-panel" hidden></div>
+      </div>
+    </details>
+
+    <!-- MODULE 8: AI INTERVIEW SIMULATOR -->
+    <details class="nb-details">
+      <summary>07 &mdash; AI Interview Simulator</summary>
+      <div class="nb-details-body">
+        <div class="field-grid-2">
+          <div class="field"><label class="nb-label" for="iv-role">Role</label><input class="nb-input" id="iv-role" value="Software Engineer"></div>
+          <div class="field"><label class="nb-label" for="iv-company">Company (Optional)</label><input class="nb-input" id="iv-company" placeholder="Company Name"></div>
+          <div class="field">
+            <label class="nb-label" for="iv-level">Level</label>
+            <select class="nb-select" id="iv-level">
+              <option value="fresher">Fresher / Intern</option>
+              <option value="junior">Junior (1-3 yrs)</option>
+              <option value="mid">Mid / Senior (3+ yrs)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="nb-label" for="iv-type">Interview Type</label>
+            <select class="nb-select" id="iv-type">
+              <option value="technical">Technical</option>
+              <option value="project">Project-Based</option>
+              <option value="hr">HR / Behavioral</option>
+            </select>
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm btn-blue" id="btn-gen-iv">Generate Questions</button>
+        <div id="iv-questions-wrap" class="intel-panel" hidden></div>
+        <div id="iv-eval-output" class="intel-panel" hidden></div>
+      </div>
+    </details>
+
+    <!-- MODULE 10: APPLICATION TRACKER -->
+    <details class="nb-details" open>
+      <summary>08 &mdash; Job Application Tracker</summary>
+      <div class="nb-details-body">
+        <div class="field-grid-2">
+          <div class="field"><label class="nb-label" for="app-company">Company</label><input class="nb-input" id="app-company" placeholder="Company Name"></div>
+          <div class="field"><label class="nb-label" for="app-title">Job Title</label><input class="nb-input" id="app-title" placeholder="Role Title"></div>
+          <div class="field">
+            <label class="nb-label" for="app-status">Status</label>
+            <select class="nb-select" id="app-status">
+              {% for st in valid_statuses %}<option value="{{ st }}">{{ st }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="field"><label class="nb-label" for="app-url">Application URL</label><input class="nb-input" id="app-url" placeholder="https://..."></div>
+        </div>
+        <div class="field"><label class="nb-label" for="app-notes">Notes</label><input class="nb-input" id="app-notes" placeholder="Referral, interview prep, follow-up date..."></div>
+        <button type="button" class="btn btn-sm btn-green" id="btn-add-app">+ Track Application</button>
+        <div id="app-stats" class="mt-sm"></div>
+        <div id="app-list" class="version-list"></div>
+      </div>
+    </details>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='career_hub.js') }}" defer></script>
+{% endblock %}

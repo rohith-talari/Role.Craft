@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Plans &amp; Pricing | Rolecraft{% endblock %}
+
+{% block content %}
+<header class="hero" style="background: var(--yellow);">
+  <div class="pattern-dots" aria-hidden="true"></div>
+  <div class="container container-wide">
+    <div class="hero-content">
+      <span class="badge badge-green mb-xs">Razorpay Ready ({{ gateway.mode|upper }})</span>
+      <h1 class="hero-title" style="font-size: clamp(2rem, 4.8vw, 3.2rem);">SUBSCRIPTION PLANS</h1>
+      <p class="hero-subtitle">Current plan: <strong>{{ subscription.plan.name if subscription.plan else subscription.plan_code|title }}</strong>. Upgrade anytime — payments are verified strictly on the server.</p>
+    </div>
+  </div>
+</header>
+
+<section class="studio-wrap">
+  <div class="container container-wide">
+    <div class="action-bar mb-md">
+      <button type="button" class="btn btn-sm btn-yellow" id="bill-monthly">Monthly Billing</button>
+      <button type="button" class="btn btn-sm" id="bill-yearly">Yearly Billing (Save ~17%)</button>
+    </div>
+
+    <div class="jobs-grid">
+      {% for plan in plans %}
+      <article class="card" style="display:flex; flex-direction:column; gap:0.75rem;">
+        <div class="flex flex-between items-center">
+          <h2 style="font-size:1.3rem;">{{ plan.name }}</h2>
+          {% if subscription.plan_code == plan.code %}<span class="badge badge-green">Active</span>{% endif %}
+        </div>
+        <div class="display plan-price" data-monthly="₹{{ plan.monthly_price_inr }}/mo" data-yearly="₹{{ plan.yearly_price_inr }}/yr" style="font-size:2rem;">
+          ₹{{ plan.monthly_price_inr }}/mo
+        </div>
+        <ul class="rp-bullets" style="font-size:0.9rem; line-height:1.55;">
+          {% for feat in plan.features %}<li>{{ feat }}</li>{% endfor %}
+        </ul>
+        <div style="margin-top:auto;">
+          {% if plan.code == 'free' %}
+            <a href="{{ url_for('index') }}" class="btn btn-block">Use Free Plan</a>
+          {% elif subscription.plan_code == plan.code %}
+            <button type="button" class="btn btn-pink btn-block" id="btn-cancel-sub">Cancel Subscription</button>
+          {% else %}
+            <button type="button" class="btn btn-primary btn-block btn-upgrade-plan" data-plan="{{ plan.code }}">Upgrade to {{ plan.name }}</button>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+
+    <p class="hint mt-md">All subscriptions require server-side Razorpay signature verification. No card numbers or CVVs are ever stored on Rolecraft.</p>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    'use strict';
+    var cycle = 'monthly';
+    var btnM = document.getElementById('bill-monthly');
+    var btnY = document.getElementById('bill-yearly');
+
+    function setCycle(c) {
+      cycle = c;
+      btnM.className = 'btn btn-sm' + (c === 'monthly' ? ' btn-yellow' : '');
+      btnY.className = 'btn btn-sm' + (c === 'yearly' ? ' btn-yellow' : '');
+      document.querySelectorAll('.plan-price').forEach(function (el) {
+        el.textContent = el.getAttribute('data-' + c);
+      });
+    }
+    btnM.addEventListener('click', function () { setCycle('monthly'); });
+    btnY.addEventListener('click', function () { setCycle('yearly'); });
+
+    document.querySelectorAll('.btn-upgrade-plan').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var planCode = btn.getAttribute('data-plan');
+        fetch('/api/payments/create-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ plan_code: planCode, billing_cycle: cycle })
+        })
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+          .then(function (res) {
+            if (!res.ok) {
+              if (window.showToast) window.showToast(res.body.error || 'Could not start checkout.', 'error');
+              return;
+            }
+            if (window.showToast) window.showToast('Razorpay order created: ' + res.body.order_id, 'success');
+          });
+      });
+    });
+
+    var cancelBtn = document.getElementById('btn-cancel-sub');
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function () {
+        fetch('/api/subscription/cancel', { method: 'POST' }).then(function () {
+          window.location.reload();
+        });
+      });
+    }
+  })();
+</script>
+{% endblock %}

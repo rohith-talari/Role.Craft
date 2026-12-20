@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard | Rolecraft{% endblock %}
+
+{% block content %}
+<header class="hero" style="background: var(--orange);">
+  <div class="pattern-dots" aria-hidden="true"></div>
+  <div class="container container-wide">
+    <div class="hero-content">
+      <span class="badge badge-black mb-xs">Restricted Area</span>
+      <h1 class="hero-title" style="font-size: clamp(2rem, 4.8vw, 3.1rem);">ADMIN DASHBOARD</h1>
+    </div>
+  </div>
+</header>
+
+<section class="studio-wrap">
+  <div class="container container-wide">
+    {% if not authorized %}
+      <div class="nb-alert nb-alert-error">
+        <strong>403 Forbidden:</strong> Administrator authorization is required to view this dashboard. Set <code>ROLECRAFT_ADMIN_EMAIL</code> and sign in with that account.
+      </div>
+    {% else %}
+      <div class="stats-row">
+        <div class="stat-card is-yellow"><div class="stat-number">{{ overview.users.total }}</div><div class="stat-label">Total Users</div></div>
+        <div class="stat-card is-green"><div class="stat-number">₹{{ overview.revenue.total_inr }}</div><div class="stat-label">Captured Revenue</div></div>
+        <div class="stat-card is-blue"><div class="stat-number">{{ overview.product.audit_reports }}</div><div class="stat-label">Audit Reports</div></div>
+        <div class="stat-card is-pink"><div class="stat-number">{{ overview.product.resume_versions }}</div><div class="stat-label">Saved Versions</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title mb-sm">System Health</div>
+        <p class="hint">AI Provider: <strong>{{ overview.ai_status.provider }}</strong> &bull; Payment Gateway: <strong>{{ overview.payment_status.gateway }} ({{ overview.payment_status.mode }})</strong> &bull; Webhooks: <strong>{{ 'Configured' if overview.payment_status.webhook_configured else 'Not set' }}</strong></p>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

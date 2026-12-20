@@ -17,7 +17,7 @@ from services.prompts import ATS_ANALYSIS_SYSTEM, build_ats_analysis_prompt
 from services.skill_extraction_service import SkillExtractionService
 
 DATE_RANGE_CONSISTENT_RE = re.compile(
-    r"\b(?:19\d{2}|20\d{2})\s*[-–—]\s*(?:19\d{2}|20\d{2}|present|current)\b",
+    r"\b(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+)?(?:19\d{2}|20\d{2})\s*(?:[-–—]|to)\s*(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+)?(?:19\d{2}|20\d{2}|present|current|now)\b",
     re.IGNORECASE,
 )
 

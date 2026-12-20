@@ -1,7 +1,7 @@
 import json
 import os
 import re
-from flask import Flask, jsonify, make_response, render_template, request
+from flask import Flask, jsonify, make_response, render_template, request, session
 
 from db import init_db
 from skills_extractor import analyze_resume, parse_skills_list
@@ -21,6 +21,20 @@ from services.resume_export_service import ResumeExportService, safe_filename
 from services.resume_parser_service import ResumeParserService, ResumeParseError
 from services.resume_audit_service import ResumeAuditService
 from services.audit_report_service import AuditReportService
+from services.auth_service import AuthService, AuthError
+from services.entitlement_service import EntitlementService
+from services.payment_service import PaymentService, PaymentError
+from services.admin_analytics_service import AdminAnalyticsService
+from services.resume_truth_service import ResumeTruthService
+from services.project_enhancement_service import ProjectEnhancementService
+from services.career_intelligence_service import (
+    RecruiterPerspectiveService,
+    LinkedInOptimizerService,
+    GitHubAnalyzerService,
+    CareerGapService,
+    InterviewSimulatorService,
+)
+from services.application_tracker_service import ApplicationTrackerService, VALID_STATUSES
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 app = Flask(
@@ -28,6 +42,24 @@ app = Flask(
     template_folder=os.path.join(BASE_DIR, "templates"),
     static_folder=os.path.join(BASE_DIR, "static"),
 )
+app.secret_key = os.environ.get("SECRET_KEY", "rolecraft-dev-secret-change-in-production")
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+
+def _current_user():
+    uid = session.get("user_id")
+    return AuthService.get_by_id(uid) if uid else None
+
+
+def _current_user_id():
+    user = _current_user()
+    return user["id"] if user else None
+
+
+@app.context_processor
+def inject_user_context():
+    return {"current_user": _current_user()}
 
 # Initialize SQLite tables on startup (idempotent, non-destructive)
 init_db()
@@ -649,6 +681,315 @@ def privacy_page():
 def contact_page():
     """Effective Contact page with Gmail, Outlook, Default Mail App, and copy options."""
     return render_template("contact.html")
+
+
+# ============================================================
+# ROLE.CRAFT 2.0 — CAREER INTELLIGENCE SUITE PAGES & APIS
+# ============================================================
+
+@app.route("/career-hub", methods=["GET"])
+def career_hub_page():
+    return render_template(
+        "career_hub.html",
+        ai_status=get_ai_status(),
+        valid_statuses=VALID_STATUSES,
+    )
+
+
+@app.route("/pricing", methods=["GET"])
+def pricing_page():
+    user = _current_user()
+    uid = user["id"] if user else None
+    return render_template(
+        "pricing.html",
+        plans=EntitlementService.list_plans(active_only=True),
+        subscription=EntitlementService.get_active_subscription(uid),
+        usage=EntitlementService.get_usage_summary(uid),
+        gateway=PaymentService.get_gateway_status(),
+        billing_history=PaymentService.get_billing_history(uid) if uid else [],
+    )
+
+
+@app.route("/account", methods=["GET"])
+def account_page():
+    user = _current_user()
+    uid = user["id"] if user else None
+    return render_template(
+        "account.html",
+        subscription=EntitlementService.get_active_subscription(uid),
+        usage=EntitlementService.get_usage_summary(uid),
+        billing_history=PaymentService.get_billing_history(uid) if uid else [],
+    )
+
+
+@app.route("/admin", methods=["GET"])
+def admin_page():
+    user = _current_user()
+    if not user or user.get("role") != "admin":
+        return render_template("admin.html", authorized=False, overview=None, plans=[]), 403
+    return render_template(
+        "admin.html",
+        authorized=True,
+        overview=AdminAnalyticsService.get_overview(),
+        plans=EntitlementService.list_plans(active_only=False),
+    )
+
+
+# --- Career Intelligence Endpoints ---
+@app.route("/api/truth-check", methods=["POST"])
+def api_truth_check():
+    payload = request.get_json(silent=True) or {}
+    resume_text = payload.get("resume_text", "")
+    profile = _resolve_profile(payload.get("profile") if isinstance(payload.get("profile"), dict) else payload)
+    if not resume_text:
+        return jsonify({"error": "Paste resume text or claims to verify."}), 400
+    uid = _current_user_id()
+    allowed, info = EntitlementService.check_entitlement(uid, "truth_checks")
+    if not allowed:
+        return jsonify({"error": info["reason"], "upgrade_required": True}), 402
+    res = ResumeTruthService.verify(resume_text, profile)
+    EntitlementService.record_usage(uid, "truth_checks")
+    return jsonify(res)
+
+
+@app.route("/api/project-enhance", methods=["POST"])
+def api_project_enhance():
+    payload = request.get_json(silent=True) or {}
+    uid = _current_user_id()
+    allowed, info = EntitlementService.check_entitlement(uid, "project_enhancements")
+    if not allowed:
+        return jsonify({"error": info["reason"], "upgrade_required": True}), 402
+    try:
+        res = ProjectEnhancementService.enhance(payload)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    EntitlementService.record_usage(uid, "project_enhancements")
+    return jsonify(res)
+
+
+@app.route("/api/recruiter-simulate", methods=["POST"])
+def api_recruiter_simulate():
+    payload = request.get_json(silent=True) or {}
+    profile = _resolve_profile(payload.get("profile") if isinstance(payload.get("profile"), dict) else payload)
+    return jsonify(RecruiterPerspectiveService.simulate(profile, payload.get("job_description", "")))
+
+
+@app.route("/api/linkedin-optimize", methods=["POST"])
+def api_linkedin_optimize():
+    payload = request.get_json(silent=True) or {}
+    profile = _resolve_profile(payload.get("profile") if isinstance(payload.get("profile"), dict) else payload)
+    return jsonify(LinkedInOptimizerService.optimize(profile, payload.get("target_role", "")))
+
+
+@app.route("/api/github-analyze", methods=["POST"])
+def api_github_analyze():
+    payload = request.get_json(silent=True) or {}
+    try:
+        res = GitHubAnalyzerService.analyze(payload.get("github_url", ""))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(res)
+
+
+@app.route("/api/career-gap", methods=["POST"])
+def api_career_gap():
+    payload = request.get_json(silent=True) or {}
+    profile = _resolve_profile(payload.get("profile") if isinstance(payload.get("profile"), dict) else payload)
+    return jsonify(CareerGapService.analyze(profile, payload.get("target_role", ""), payload.get("job_description", "")))
+
+
+@app.route("/api/interview/questions", methods=["POST"])
+def api_interview_questions():
+    payload = request.get_json(silent=True) or {}
+    profile = _resolve_profile(payload.get("profile") if isinstance(payload.get("profile"), dict) else payload)
+    qs = InterviewSimulatorService.generate_questions(
+        payload.get("role_title", "Software Engineer"),
+        payload.get("company", ""),
+        payload.get("experience_level", "fresher"),
+        payload.get("interview_type", "technical"),
+        profile=profile,
+        jd_text=payload.get("job_description", ""),
+    )
+    return jsonify({"questions": qs})
+
+
+@app.route("/api/interview/evaluate", methods=["POST"])
+def api_interview_evaluate():
+    payload = request.get_json(silent=True) or {}
+    res = InterviewSimulatorService.evaluate_and_save(
+        payload.get("role_title", "Software Engineer"),
+        payload.get("company", ""),
+        payload.get("experience_level", "fresher"),
+        payload.get("interview_type", "technical"),
+        payload.get("qa_pairs") or [],
+        user_id=_current_user_id(),
+    )
+    return jsonify(res)
+
+
+# --- Application Tracker Endpoints ---
+@app.route("/api/applications", methods=["GET", "POST"])
+def api_applications():
+    uid = _current_user_id()
+    if request.method == "GET":
+        return jsonify(ApplicationTrackerService.list_applications(user_id=uid))
+    payload = request.get_json(silent=True) or {}
+    try:
+        item = ApplicationTrackerService.create(payload, user_id=uid)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"application": item}), 201
+
+
+@app.route("/api/applications/<int:app_id>", methods=["PUT", "DELETE"])
+def api_application_detail(app_id):
+    uid = _current_user_id()
+    if request.method == "DELETE":
+        ok = ApplicationTrackerService.delete(app_id, user_id=uid)
+        return (jsonify({"deleted": True}), 200) if ok else (jsonify({"error": "Not found"}), 404)
+    payload = request.get_json(silent=True) or {}
+    try:
+        updated = ApplicationTrackerService.update_status(
+            app_id, payload.get("status", "Interested"), payload.get("notes"), payload.get("interview_date"), user_id=uid
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return (jsonify({"application": updated}), 200) if updated else (jsonify({"error": "Not found"}), 404)
+
+
+# --- Auth Endpoints ---
+@app.route("/api/auth/register", methods=["POST"])
+def api_auth_register():
+    payload = request.get_json(silent=True) or {}
+    try:
+        user = AuthService.register(payload.get("email"), payload.get("password"), payload.get("full_name", ""))
+    except AuthError as exc:
+        return jsonify({"error": str(exc)}), 400
+    session["user_id"] = user["id"]
+    return jsonify({"user": user}), 201
+
+
+@app.route("/api/auth/login", methods=["POST"])
+def api_auth_login():
+    payload = request.get_json(silent=True) or {}
+    try:
+        user = AuthService.authenticate(payload.get("email"), payload.get("password"))
+    except AuthError as exc:
+        return jsonify({"error": str(exc)}), 401
+    session["user_id"] = user["id"]
+    return jsonify({"user": user})
+
+
+@app.route("/api/auth/logout", methods=["POST"])
+def api_auth_logout():
+    session.clear()
+    return jsonify({"logged_out": True})
+
+
+@app.route("/api/account/export", methods=["GET"])
+def api_account_export():
+    user = _current_user()
+    if not user:
+        return jsonify({"error": "Authentication required."}), 401
+    return jsonify(AuthService.export_user_data(user["id"]))
+
+
+@app.route("/api/account/delete", methods=["DELETE"])
+def api_account_delete():
+    user = _current_user()
+    if not user:
+        return jsonify({"error": "Authentication required."}), 401
+    AuthService.delete_account(user["id"])
+    session.clear()
+    return jsonify({"deleted": True})
+
+
+# --- Subscription & Razorpay Payment Endpoints ---
+@app.route("/api/plans", methods=["GET"])
+def api_plans():
+    return jsonify({"plans": EntitlementService.list_plans(active_only=True), "gateway": PaymentService.get_gateway_status()})
+
+
+@app.route("/api/payments/create-order", methods=["POST"])
+def api_payments_create_order():
+    user = _current_user()
+    if not user:
+        return jsonify({"error": "Please sign in first to upgrade your plan."}), 401
+    payload = request.get_json(silent=True) or {}
+    try:
+        order = PaymentService.create_order(user["id"], payload.get("plan_code"), payload.get("billing_cycle", "monthly"))
+    except PaymentError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        return jsonify({"error": "Payment gateway request failed. No charge was made."}), 502
+    return jsonify(order)
+
+
+@app.route("/api/payments/verify", methods=["POST"])
+def api_payments_verify():
+    user = _current_user()
+    if not user:
+        return jsonify({"error": "Authentication required."}), 401
+    payload = request.get_json(silent=True) or {}
+    try:
+        res = PaymentService.verify_and_activate(
+            user["id"],
+            payload.get("razorpay_order_id", ""),
+            payload.get("razorpay_payment_id", ""),
+            payload.get("razorpay_signature", ""),
+        )
+    except PaymentError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(res)
+
+
+@app.route("/api/webhooks/razorpay", methods=["POST"])
+def api_webhooks_razorpay():
+    sig = request.headers.get("X-Razorpay-Signature", "")
+    ev_id = request.headers.get("X-Razorpay-Event-Id", "")
+    try:
+        res = PaymentService.handle_webhook(request.get_data(), sig, event_id=ev_id)
+    except PaymentError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(res)
+
+
+@app.route("/api/subscription/cancel", methods=["POST"])
+def api_subscription_cancel():
+    user = _current_user()
+    if not user:
+        return jsonify({"error": "Authentication required."}), 401
+    sub = PaymentService.cancel_subscription(user["id"])
+    return jsonify({"subscription": sub})
+
+
+# --- Admin Endpoints (strict RBAC) ---
+@app.route("/api/admin/overview", methods=["GET"])
+def api_admin_overview():
+    user = _current_user()
+    if not user or user.get("role") != "admin":
+        return jsonify({"error": "Admin access required."}), 403
+    return jsonify(AdminAnalyticsService.get_overview())
+
+
+@app.route("/api/admin/plans/<code>", methods=["PUT"])
+def api_admin_update_plan(code):
+    user = _current_user()
+    if not user or user.get("role") != "admin":
+        return jsonify({"error": "Admin access required."}), 403
+    payload = request.get_json(silent=True) or {}
+    try:
+        plan = EntitlementService.update_plan(
+            code,
+            monthly_price_inr=payload.get("monthly_price_inr"),
+            yearly_price_inr=payload.get("yearly_price_inr"),
+            limits=payload.get("limits"),
+            features=payload.get("features"),
+            admin_user_id=user["id"],
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"plan": plan})
 
 
 if __name__ == "__main__":

@@ -41,9 +41,10 @@
       </a>
       <ul class="nav-links" id="nav-links" role="list">
         <li><a href="{{ url_for('index') }}" {% if request.path == '/' and request.method == 'GET' %}class="active"{% endif %}>Builder</a></li>
-        <li><a href="{{ url_for('index') }}#template-section">Templates</a></li>
-        <li><a href="{{ url_for('index') }}#jd-section">JD Match</a></li>
         <li><a href="{{ url_for('resume_audit_page') }}" {% if request.path == '/resume-audit' %}class="active"{% endif %}>Resume Audit</a></li>
+        <li><a href="{{ url_for('career_hub_page') }}" {% if request.path == '/career-hub' %}class="active"{% endif %}>Career Hub</a></li>
+        <li><a href="{{ url_for('pricing_page') }}" {% if request.path == '/pricing' %}class="active"{% endif %}>Plans</a></li>
+        <li><a href="{{ url_for('account_page') }}" {% if request.path == '/account' %}class="active"{% endif %}>{{ 'Account' if current_user else 'Sign In' }}</a></li>
       </ul>
       <div class="nav-actions">
         <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle color theme" title="Switch light / dark theme">

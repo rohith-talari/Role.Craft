@@ -17,7 +17,7 @@
   };
 
   var SAMPLE_DATA = {
-    template: 'neubrutalist',
+    template: 'executive',
     accent: 'yellow',
     name: 'Rohith',
     title: 'Student Software Engineer (AIML)',
@@ -26,31 +26,30 @@
     location: 'Hyderabad, Telangana',
     linkedin: 'linkedin.com/in/rohith',
     portfolio: 'github.com/rohith',
-    summary: 'Student Software Engineer pursuing B.Tech in Computer Science Engineering (AIML) with strong skills in Python, C++, Java (Basics), and foundational machine learning. Experienced in developing scalable academic projects with a strong understanding of algorithms, analytics, and cloud fundamentals, and the ability to convert requirements into technical solutions.',
+    summary: 'Student Software Engineer pursuing B.Tech in Computer Science Engineering (AIML) with strong skills in Python, C++, Java, and Machine Learning. Experienced in building scalable AI/ML systems using PyTorch, FastAPI, Docker, SQL, and Git with strong foundations in DSA, algorithm design, and data preprocessing.',
     skills: [
-      'Python', 'C++', 'Java (Basics)', 'MATLAB (Basics)',
-      'DSA', 'Algorithm Design', 'OS Concepts', 'CPU Scheduling',
-      'ML Basics', 'Data Preprocessing', 'Model Evaluation',
-      'Google Colab', 'MS Office',
-      'Problem-Solving', 'Communication', 'Fast Learning', 'Analytical Thinking'
+      'Python', 'C++', 'Java', 'PyTorch', 'FastAPI', 'Docker',
+      'Machine Learning', 'Data Preprocessing', 'Model Evaluation',
+      'PostgreSQL', 'SQL', 'LangChain', 'React', 'TypeScript',
+      'Git', 'DSA', 'Algorithm Design', 'Problem Solving', 'Communication'
     ],
     certifications: 'AWS Certified Machine Learning – Specialty (Sample)\nDeepLearning.AI Machine Learning Specialization (Coursera)\nGoogle Cloud Professional Data Engineer Certificate (Sample)\nTensorFlow Developer Certificate (DeepLearning.AI)',
     languages: 'English (Fluent), Hindi (Conversational), Telugu (Native)',
-    job_description: 'Seeking a Software Engineer Intern / Junior AI-ML Developer with skills in Python, C++, DSA, Machine Learning, Data Preprocessing, Model Evaluation, SQL, and Git.',
+    job_description: 'Seeking a Software Engineer Intern / AI-ML Developer with hands-on skills in Python, C++, Java, Machine Learning, PyTorch, FastAPI, Docker, SQL, PostgreSQL, React, TypeScript, LangChain, Git, DSA, Data Preprocessing, Model Evaluation, Problem Solving, and Communication.',
     experience: [
       {
         role: 'Python & Data Automation Intern',
         company: 'BrightPath Systems',
         location: 'Hyderabad, Telangana',
         dates: 'May 2025 - Jul 2025',
-        highlights: 'Developed Python scripts to parse, clean, and structure daily operational datasets in CSV and JSON formats.\nAutomated recurring validation checks and summary reports, reducing manual data review time.'
+        highlights: 'Developed Python scripts and SQL queries using Git version control to parse, clean, and preprocess 50k+ daily CSV and JSON records.\nAutomated validation checks and model evaluation reports, reducing manual data review time by 40%.'
       },
       {
         role: 'Student Technical Coordinator',
         company: 'AI & Coding Club, SRMIST',
         location: 'Tiruchirappalli, Tamil Nadu',
         dates: 'Aug 2024 - Present',
-        highlights: 'Coordinated hands-on peer workshops on Python basics, DSA problem-solving, and introductory machine learning notebooks in Google Colab.\nReviewed starter code submissions and helped fellow students debug algorithmic logic.'
+        highlights: 'Led 12+ hands-on peer workshops on Python, C++, DSA, Java fundamentals, and Machine Learning with PyTorch.\nReviewed 150+ student code submissions on Git and mentored teams on algorithm design and communication.'
       }
     ],
     education: [
@@ -58,7 +57,7 @@
         degree: 'B.Tech in Computer Science Engineering (Specialization in Artificial Intelligence and Machine Learning)',
         school: 'SRM Institute of Science and Technology, Tiruchirappalli, Tamil Nadu, India',
         dates: '2024 - Present',
-        details: 'Relevant Coursework: Data Structures & Algorithms, Operating Systems, Machine Learning Basics'
+        details: 'Relevant Coursework: Data Structures & Algorithms, Operating Systems, Machine Learning, SQL'
       }
     ],
     projects: [
@@ -70,9 +69,9 @@
       },
       {
         name: 'Adaptive RAG Research Copilot',
-        tech: 'Python, LangChain, PostgreSQL (pgvector), React, TypeScript',
+        tech: 'Python, LangChain, PostgreSQL, React, TypeScript',
         link: 'github.com/rohith/rag-research-copilot',
-        highlights: 'Built a hybrid retrieval-augmented generation assistant combining BM25 lexical search with dense vector embeddings for cited answers over technical PDFs.\nImplemented automated evaluation suites tracking faithfulness and recall@k across 500+ benchmark queries.'
+        highlights: 'Built a hybrid retrieval-augmented generation assistant combining lexical search with dense vector embeddings for cited answers over technical PDFs.\nImplemented automated model evaluation tracking faithfulness and recall@k across 500+ benchmark queries.'
       },
       {
         name: 'Autonomous Traffic Flow Optimizer',
@@ -785,10 +784,51 @@
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem('resumebrut_draft_v2');
     } catch (e) { }
-    applyState({ template: 'neubrutalist', accent: 'yellow', skills: [], experience: [{}], education: [{}], projects: [{}] });
+    masterSnapshot = null;
+    if (restoreMasterBtn) restoreMasterBtn.hidden = true;
+    if (intelReportEl) {
+      intelReportEl.hidden = true;
+      intelReportEl.replaceChildren();
+    }
+    var verInput = document.getElementById('version-name-input');
+    if (verInput) verInput.value = '';
+    var skInput = document.getElementById('skill-input');
+    if (skInput) skInput.value = '';
+
+    // Completely wipe every input field so the user gets a spotless blank form
+    applyState({
+      template: 'executive',
+      accent: 'yellow',
+      name: '',
+      title: '',
+      email: '',
+      phone: '',
+      location: '',
+      linkedin: '',
+      portfolio: '',
+      summary: '',
+      certifications: '',
+      languages: '',
+      job_description: '',
+      skills: [],
+      experience: [{}],
+      education: [{}],
+      projects: [{}]
+    });
+
+    // Reset validation states so no premature errors flash after clearing
+    form.querySelectorAll('input, select, textarea').forEach(function (ctrl) {
+      flagged.delete(ctrl);
+      ctrl.setAttribute('aria-invalid', 'false');
+      ctrl.classList.remove('user-invalid-fallback');
+      ctrl.classList.remove('user-valid-fallback');
+      linkError(ctrl, ctrl.dataset.error, false);
+    });
+
     updateAll(true);
-    document.getElementById('draft-status').textContent = 'Draft Cleared';
-    if (window.showToast) window.showToast('Draft cleared.', 'info');
+    var ds = document.getElementById('draft-status');
+    if (ds) ds.textContent = 'Draft Cleared';
+    if (window.showToast) window.showToast('Everything cleared — ready for your details!', 'info');
   });
 
   document.getElementById('btn-print-preview').addEventListener('click', function () {

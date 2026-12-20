@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Account | Rolecraft{% endblock %}
+
+{% block content %}
+<header class="hero" style="background: var(--purple);">
+  <div class="pattern-dots" aria-hidden="true"></div>
+  <div class="container container-narrow">
+    <div class="hero-content">
+      <h1 class="hero-title" style="font-size: clamp(2rem, 4.8vw, 3.1rem);">{{ 'MY ACCOUNT' if current_user else 'SIGN IN / REGISTER' }}</h1>
+      <p class="hero-subtitle">{{ current_user.email if current_user else 'Create an account to save subscriptions, usage history, and export your data anytime.' }}</p>
+    </div>
+  </div>
+</header>
+
+<section class="studio-wrap">
+  <div class="container container-narrow">
+    {% if current_user %}
+      <div class="card mb-md">
+        <div class="card-header">
+          <div class="card-title">{{ current_user.full_name or current_user.email }}</div>
+          <span class="badge badge-yellow">{{ subscription.plan_code|upper }}</span>
+        </div>
+        <p class="hint mb-sm">Role: <strong>{{ current_user.role }}</strong> &bull; Plan Status: <strong>{{ subscription.status }}</strong></p>
+        <div class="action-bar">
+          <a href="{{ url_for('pricing_page') }}" class="btn btn-sm btn-yellow">Manage Plan</a>
+          <a href="/api/account/export" class="btn btn-sm btn-blue">Export My Data (JSON)</a>
+          <button type="button" class="btn btn-sm" id="btn-logout">Sign Out</button>
+          <button type="button" class="btn btn-sm btn-pink" id="btn-del-account">Delete Account</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title mb-xs">Monthly Usage ({{ usage.period }})</div>
+        <div class="intel-grid">
+          {% for feat, stat in usage.usage.items() %}
+          <div class="intel-box">
+            <div class="intel-box-title">{{ feat.replace('_', ' ') }}</div>
+            <strong>{{ stat.used }} / {{ stat.limit }}</strong>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% else %}
+      <div class="intel-grid">
+        <div class="card">
+          <div class="card-title mb-sm">Sign In</div>
+          <form id="login-form">
+            <div class="field"><label class="nb-label" for="login-email">Email</label><input class="nb-input" type="email" id="login-email" required></div>
+            <div class="field"><label class="nb-label" for="login-pass">Password</label><input class="nb-input" type="password" id="login-pass" required></div>
+            <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+          </form>
+        </div>
+        <div class="card">
+          <div class="card-title mb-sm">Create Account</div>
+          <form id="reg-form">
+            <div class="field"><label class="nb-label" for="reg-name">Full Name</label><input class="nb-input" type="text" id="reg-name"></div>
+            <div class="field"><label class="nb-label" for="reg-email">Email</label><input class="nb-input" type="email" id="reg-email" required></div>
+            <div class="field"><label class="nb-label" for="reg-pass">Password (8+ chars)</label><input class="nb-input" type="password" id="reg-pass" minlength="8" required></div>
+            <button type="submit" class="btn btn-yellow btn-block">Register Free</button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    'use strict';
+    var loginForm = document.getElementById('login-form');
+    if (loginForm) {
+      loginForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        fetch('/api/auth/login', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: document.getElementById('login-email').value, password: document.getElementById('login-pass').value })
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+          .then(function (res) {
+            if (res.ok) window.location.reload();
+            else if (window.showToast) window.showToast(res.body.error || 'Login failed', 'error');
+          });
+      });
+    }
+    var regForm = document.getElementById('reg-form');
+    if (regForm) {
+      regForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        fetch('/api/auth/register', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            full_name: document.getElementById('reg-name').value,
+            email: document.getElementById('reg-email').value,
+            password: document.getElementById('reg-pass').value
+          })
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+          .then(function (res) {
+            if (res.ok) window.location.reload();
+            else if (window.showToast) window.showToast(res.body.error || 'Registration failed', 'error');
+          });
+      });
+    }
+    var logoutBtn = document.getElementById('btn-logout');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', function () {
+        fetch('/api/auth/logout', { method: 'POST' }).then(function () { window.location.reload(); });
+      });
+    }
+    var delBtn = document.getElementById('btn-del-account');
+    if (delBtn) {
+      delBtn.addEventListener('click', function () {
+        if (window.confirm('Permanently delete your account and associated data?')) {
+          fetch('/api/account/delete', { method: 'DELETE' }).then(function () { window.location.href = '/'; });
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}

@@ -5,7 +5,7 @@
   var form = document.getElementById('resume-form');
   if (!form) return;
 
-  var STORAGE_KEY = 'resumebrut_draft_v2';
+  var STORAGE_KEY = 'rolecraft_draft_v3';
 
   var ACCENT_HEX = {
     yellow: '#FFD23F',
@@ -227,29 +227,29 @@
 
   function addExperience(val) {
     addEntryCard(expList, 'Experience Role', [
-      { key: 'role', label: 'Role / Title', placeholder: 'Software Engineer' },
-      { key: 'company', label: 'Company', placeholder: 'NovaStack Technologies' },
-      { key: 'location', label: 'Location', placeholder: 'Bengaluru / Remote' },
-      { key: 'dates', label: 'Dates', placeholder: '2023 - Present' },
-      { key: 'highlights', label: 'Key Achievements (one per line)', tag: 'textarea', rows: 3, full: true, placeholder: 'Built REST APIs serving 50k users and cut latency by 40%.' }
+      { key: 'role', label: 'Role / Title', placeholder: 'Your Job Title' },
+      { key: 'company', label: 'Company', placeholder: 'Company Name' },
+      { key: 'location', label: 'Location', placeholder: 'City / Remote' },
+      { key: 'dates', label: 'Dates', placeholder: 'YYYY - Present' },
+      { key: 'highlights', label: 'Key Achievements (one per line)', tag: 'textarea', rows: 3, full: true, placeholder: 'Describe your achievement with action verbs and measurable impact.' }
     ], val);
   }
 
   function addEducation(val) {
     addEntryCard(eduList, 'Education', [
-      { key: 'degree', label: 'Degree / Program', placeholder: 'B.Tech Computer Science' },
-      { key: 'school', label: 'Institution', placeholder: 'SRM INSTITUTE OF SCIENCE AND TECHNOLOGY' },
-      { key: 'dates', label: 'Years', placeholder: '2018 - 2022' },
-      { key: 'details', label: 'GPA / Honors / Activities', placeholder: 'CGPA: 8.8/10' }
+      { key: 'degree', label: 'Degree / Program', placeholder: 'Your Degree / Program' },
+      { key: 'school', label: 'Institution', placeholder: 'University / College Name' },
+      { key: 'dates', label: 'Years', placeholder: 'YYYY - YYYY' },
+      { key: 'details', label: 'GPA / Honors / Activities', placeholder: 'GPA, honors, or relevant coursework' }
     ], val);
   }
 
   function addProject(val) {
     addEntryCard(projList, 'Project', [
-      { key: 'name', label: 'Project Name', placeholder: 'Rolecraft Studio' },
-      { key: 'tech', label: 'Tech Stack', placeholder: 'Python, Flask, React' },
-      { key: 'link', label: 'Repo / Live Link', placeholder: 'github.com/you/project', full: true },
-      { key: 'highlights', label: 'What You Built & Impact (one per line)', tag: 'textarea', rows: 2, full: true, placeholder: 'Launched open-source tool used by 1,200+ users.' }
+      { key: 'name', label: 'Project Name', placeholder: 'Project Title' },
+      { key: 'tech', label: 'Tech Stack', placeholder: 'Technologies Used' },
+      { key: 'link', label: 'Repo / Live Link', placeholder: 'github.com/yourusername/project', full: true },
+      { key: 'highlights', label: 'What You Built & Impact (one per line)', tag: 'textarea', rows: 2, full: true, placeholder: 'Describe what you built and its outcome.' }
     ], val);
   }
 
@@ -433,7 +433,7 @@
       });
     } else {
       var sep = (state.template === 'minimal' || state.template === 'academic') ? '  \u2022  ' : '  |  ';
-      contact.textContent = contactParts.join(sep) || ('you@example.com' + sep + '+91 98765 43210');
+      contact.textContent = contactParts.join(sep) || ('you@example.com' + sep + '+91 XXXXX XXXXX');
     }
     header.append(contact);
 
@@ -672,13 +672,15 @@
     (Array.isArray(data.projects) && data.projects.length ? data.projects : [{}]).forEach(function (p) { addProject(p); });
   }
 
-  function updateAll() {
+  function updateAll(skipSave) {
     var state = collectState();
     var wc = state.summary ? state.summary.split(/\s+/).filter(Boolean).length : 0;
     document.getElementById('summary-word-count').textContent = wc + (wc === 1 ? ' word' : ' words');
     syncHiddenInputs(state);
     renderPreview(state);
-    saveDraft(state);
+    if (!skipSave) {
+      saveDraft(state);
+    }
 
     clearTimeout(analyzeTimer);
     analyzeTimer = setTimeout(function () {
@@ -762,8 +764,11 @@
   /* --- Toolbar Buttons --- */
   function loadSample() {
     applyState(SAMPLE_DATA);
-    updateAll();
-    if (window.showToast) window.showToast('Sample resume loaded!', 'success');
+    // Display sample on demand without persisting it as the user's auto-loaded draft
+    updateAll(true);
+    var ds = document.getElementById('draft-status');
+    if (ds) ds.textContent = 'Sample Loaded';
+    if (window.showToast) window.showToast('Sample resume loaded! Edit any field to save your own draft.', 'success');
   }
 
   document.getElementById('btn-load-sample').addEventListener('click', loadSample);
@@ -776,9 +781,12 @@
   }
 
   document.getElementById('btn-clear-draft').addEventListener('click', function () {
-    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { }
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem('resumebrut_draft_v2');
+    } catch (e) { }
     applyState({ template: 'neubrutalist', accent: 'yellow', skills: [], experience: [{}], education: [{}], projects: [{}] });
-    updateAll();
+    updateAll(true);
     document.getElementById('draft-status').textContent = 'Draft Cleared';
     if (window.showToast) window.showToast('Draft cleared.', 'info');
   });
@@ -1084,20 +1092,25 @@
     });
   }
 
-  /* --- Boot: Restore Saved Draft or Initialize Blank Entries --- */
+  /* --- Boot: Restore Saved User Draft or Start Clean Blank (Sample only on button click) --- */
   var restored = null;
   try {
+    // Clear legacy draft key that previously auto-saved sample data
+    localStorage.removeItem('resumebrut_draft_v2');
     var raw = localStorage.getItem(STORAGE_KEY);
     if (raw) restored = JSON.parse(raw);
   } catch (e) { }
 
   if (restored && typeof restored === 'object') {
     applyState(restored);
+    updateAll(true);
   } else {
     addExperience();
     addEducation();
     addProject();
+    updateAll(true);
+    var dsBoot = document.getElementById('draft-status');
+    if (dsBoot) dsBoot.textContent = 'Draft: Auto-save On';
   }
-  updateAll();
   refreshVersions();
 })();

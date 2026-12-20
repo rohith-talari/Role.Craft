@@ -220,12 +220,12 @@
             <div class="field-grid-2">
               <div class="field">
                 <label class="nb-label" for="name">Full Name <span class="req" aria-hidden="true">*</span></label>
-                <input class="nb-input" type="text" id="name" name="name" required autocomplete="name" enterkeyhint="next" placeholder="Rohith" data-error="name-error">
+                <input class="nb-input" type="text" id="name" name="name" required autocomplete="name" enterkeyhint="next" placeholder="Your Name" data-error="name-error">
                 <div id="name-error" class="error-msg"><span role="img" aria-label="Error">&#10060;</span> Enter your full name.</div>
               </div>
               <div class="field">
                 <label class="nb-label" for="title">Target Headline / Role</label>
-                <input class="nb-input" type="text" id="title" name="title" autocomplete="organization-title" enterkeyhint="next" placeholder="Full-Stack Software Engineer">
+                <input class="nb-input" type="text" id="title" name="title" autocomplete="organization-title" enterkeyhint="next" placeholder="Your Target Role">
               </div>
             </div>
 
@@ -233,12 +233,12 @@
               <div class="field">
                 <label class="nb-label" for="email">Email <span class="req" aria-hidden="true">*</span></label>
                 <span id="email-hint" class="hint">Format: you@example.com</span>
-                <input class="nb-input" type="email" id="email" name="email" required autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="rohith@example.com" aria-describedby="email-hint" data-error="email-error">
+                <input class="nb-input" type="email" id="email" name="email" required autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="you@example.com" aria-describedby="email-hint" data-error="email-error">
                 <div id="email-error" class="error-msg"><span role="img" aria-label="Error">&#10060;</span> Enter a valid email address like you@example.com.</div>
               </div>
               <div class="field">
                 <label class="nb-label" for="phone">Phone <span class="req" aria-hidden="true">*</span></label>
-                <input class="nb-input" type="tel" id="phone" name="phone" required autocomplete="tel" inputmode="tel" enterkeyhint="next" placeholder="+91 98765 43210" data-error="phone-error">
+                <input class="nb-input" type="tel" id="phone" name="phone" required autocomplete="tel" inputmode="tel" enterkeyhint="next" placeholder="+91 XXXXX XXXXX" data-error="phone-error">
                 <div id="phone-error" class="error-msg"><span role="img" aria-label="Error">&#10060;</span> Enter a reachable phone number.</div>
               </div>
             </div>
@@ -246,17 +246,17 @@
             <div class="field-grid-2">
               <div class="field">
                 <label class="nb-label" for="location">Location</label>
-                <input class="nb-input" type="text" id="location" name="location" autocomplete="address-level2" placeholder="Bengaluru, India">
+                <input class="nb-input" type="text" id="location" name="location" autocomplete="address-level2" placeholder="City, Country">
               </div>
               <div class="field">
                 <label class="nb-label" for="linkedin">LinkedIn URL</label>
-                <input class="nb-input" type="text" id="linkedin" name="linkedin" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="linkedin.com/in/rohith">
+                <input class="nb-input" type="text" id="linkedin" name="linkedin" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="linkedin.com/in/yourname">
               </div>
             </div>
 
             <div class="field">
               <label class="nb-label" for="portfolio">GitHub / Portfolio</label>
-              <input class="nb-input" type="text" id="portfolio" name="portfolio" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="github.com/rohith">
+              <input class="nb-input" type="text" id="portfolio" name="portfolio" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="github.com/yourusername">
             </div>
           </div>
 
@@ -272,7 +272,7 @@
             <div class="field" style="margin-bottom:0;">
               <label class="nb-label" for="summary">Summary</label>
               <span id="summary-hint" class="hint">Aim for 20&ndash;90 words: role, years of experience, top stack, and 1 measurable win.</span>
-              <textarea class="nb-textarea" id="summary" name="summary" rows="3" aria-describedby="summary-hint" placeholder="Full-stack engineer with 3+ years building Flask & React web apps serving 50k+ users..."></textarea>
+              <textarea class="nb-textarea" id="summary" name="summary" rows="3" aria-describedby="summary-hint" placeholder="Write a short 2–3 sentence summary highlighting your role, skills, and key achievements..."></textarea>
             </div>
           </div>
 
@@ -326,7 +326,7 @@
               <label class="nb-label" for="skill-input">Add Skill</label>
               <span id="skills-hint" class="hint">Type a skill (or comma-separated list) and press Enter or click Add.</span>
               <div class="skill-input-row">
-                <input class="nb-input" type="text" id="skill-input" aria-describedby="skills-hint" placeholder="e.g. Python, React, Docker, SQL">
+                <input class="nb-input" type="text" id="skill-input" aria-describedby="skills-hint" placeholder="e.g. Skill 1, Skill 2, Skill 3">
                 <button type="button" class="btn btn-yellow" id="btn-add-skill">Add</button>
               </div>
               <div class="skill-tags-wrap" id="skill-tags" aria-label="Selected skills"></div>
@@ -346,12 +346,12 @@
               <div class="field">
                 <label class="nb-label" for="certifications">Certifications</label>
                 <span class="hint">One certification per line.</span>
-                <textarea class="nb-textarea" id="certifications" name="certifications" rows="2" placeholder="AWS Certified Cloud Practitioner (2025)"></textarea>
+                <textarea class="nb-textarea" id="certifications" name="certifications" rows="2" placeholder="Certification Name (Organization, Year)"></textarea>
               </div>
               <div class="field" style="margin-bottom:0;">
                 <label class="nb-label" for="languages">Languages</label>
                 <span class="hint">Comma-separated.</span>
-                <input class="nb-input" type="text" id="languages" name="languages" placeholder="English (Fluent), Hindi (Conversational), Telugu (Native)">
+                <input class="nb-input" type="text" id="languages" name="languages" placeholder="Language (Proficiency), e.g. English (Fluent)">
               </div>
             </div>
           </details>
@@ -363,7 +363,7 @@
               <div class="field" style="margin-bottom:0.75rem;">
                 <label class="nb-label" for="job_description">Paste a Job Description</label>
                 <span class="hint">We'll extract requirements, compare 5 skill buckets against your profile, and let you generate an optimized, factually-grounded resume version without overwriting your master profile.</span>
-                <textarea class="nb-textarea" id="job_description" name="job_description" rows="4" placeholder="Paste requirements like: Looking for a Python/Flask engineer with React, PostgreSQL, Docker, AWS, CI/CD, and REST API experience..."></textarea>
+                <textarea class="nb-textarea" id="job_description" name="job_description" rows="4" placeholder="Paste the full target job description here..."></textarea>
               </div>
               <div class="action-bar">
                 <button type="button" class="btn btn-sm btn-blue" id="btn-analyze-jd">Analyze JD &amp; Match</button>
@@ -381,7 +381,7 @@
             <div class="nb-details-body">
               <p class="hint mb-sm">Your master profile stays untouched when you optimize for different job descriptions. Save targeted versions (SDE, Full-Stack, AI/ML, Data Analyst) independently.</p>
               <div class="skill-input-row mb-sm">
-                <input class="nb-input" type="text" id="version-name-input" placeholder="Version name (e.g. Backend Engineer - Acme)">
+                <input class="nb-input" type="text" id="version-name-input" placeholder="Version name (e.g. Target Role - Company)">
                 <button type="button" class="btn btn-sm btn-yellow" id="btn-save-version">Save Version</button>
               </div>
               <div class="action-bar mb-sm">

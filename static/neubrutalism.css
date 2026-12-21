@@ -2403,3 +2403,526 @@ summary,
   }
 }
 
+/* ============================================================
+   ROLECRAFT STUDIO READABILITY & UX POLISH
+   Strictly scoped below the top nav, hero banner, and marquee.
+   Preserves the exact top header, hero, and marquee untouched.
+   ============================================================ */
+
+/* 1. Calmer, higher-contrast surfaces & borders inside .studio-wrap */
+.studio-wrap {
+  --studio-border: 2px solid rgba(17, 17, 24, 0.22);
+  --studio-border-strong: 2px solid var(--ink);
+  --studio-shadow: 0 3px 0 0 rgba(17, 17, 24, 0.14);
+  --studio-shadow-hover: 0 5px 0 0 rgba(17, 17, 24, 0.22);
+  --studio-card-bg: #FFFFFF;
+  --studio-card-sub: #F7F4EC;
+  --studio-input-bg: #FFFFFF;
+  --studio-muted: #52525E;
+  --studio-accent-ring: rgba(116, 185, 255, 0.45);
+  padding: 1.75rem 0 4rem;
+}
+
+:root[data-theme="dark"] .studio-wrap,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .studio-wrap {
+  --studio-border: 1.5px solid #3E3D52;
+  --studio-border-strong: 2px solid #6F6D8F;
+  --studio-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.45);
+  --studio-shadow-hover: 0 6px 0 0 rgba(0, 0, 0, 0.6);
+  --studio-card-bg: #1B1A24;
+  --studio-card-sub: #242331;
+  --studio-input-bg: #13121A;
+  --studio-muted: #B8B8C8;
+  --studio-accent-ring: rgba(255, 210, 63, 0.35);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .studio-wrap {
+    --studio-border: 1.5px solid #3E3D52;
+    --studio-border-strong: 2px solid #6F6D8F;
+    --studio-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.45);
+    --studio-shadow-hover: 0 6px 0 0 rgba(0, 0, 0, 0.6);
+    --studio-card-bg: #1B1A24;
+    --studio-card-sub: #242331;
+    --studio-input-bg: #13121A;
+    --studio-muted: #B8B8C8;
+    --studio-accent-ring: rgba(255, 210, 63, 0.35);
+  }
+}
+
+/* 2. Cards, accordions, & toolbar — crisp, readable, zero wireframe glare */
+.studio-wrap .card {
+  background: var(--studio-card-bg);
+  border: var(--studio-border);
+  box-shadow: var(--studio-shadow);
+  padding: 1.4rem 1.5rem;
+}
+
+.studio-wrap .card-header {
+  padding-bottom: 0.85rem;
+  margin-bottom: 1.15rem;
+  border-bottom: 1.5px solid rgba(128, 128, 150, 0.25);
+  align-items: flex-start;
+}
+
+.studio-wrap .card-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+.studio-wrap .section-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  padding: 0.22rem 0.55rem;
+  border: var(--studio-border);
+  background: var(--studio-card-sub);
+  color: var(--studio-muted);
+  box-shadow: none;
+  margin-bottom: 0.35rem;
+}
+
+.studio-wrap details.nb-details {
+  background: var(--studio-card-bg);
+  border: var(--studio-border);
+  box-shadow: var(--studio-shadow);
+}
+
+.studio-wrap details.nb-details > summary {
+  padding: 1rem 1.35rem;
+  font-size: 1rem;
+  background: var(--studio-card-sub);
+  transition: background-color 0.12s ease;
+}
+
+.studio-wrap details.nb-details > summary:hover {
+  filter: brightness(1.06);
+}
+
+.studio-wrap details.nb-details[open] > summary {
+  background: var(--studio-card-sub);
+  border-bottom: var(--studio-border);
+  border-left: 4px solid var(--yellow);
+}
+
+.studio-wrap .nb-details-body {
+  padding: 1.35rem;
+}
+
+/* 3. Studio Toolbar & Section Quick-Jump Bar */
+.studio-wrap .studio-toolbar {
+  position: sticky;
+  top: 4.15rem;
+  z-index: 40;
+  background: var(--studio-card-bg);
+  border: var(--studio-border);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.4rem;
+  gap: 0.75rem;
+}
+
+.section-jump-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding-top: 0.65rem;
+  margin-top: 0.15rem;
+  width: 100%;
+  border-top: 1px solid rgba(128, 128, 150, 0.22);
+}
+
+.section-jump-bar a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.62rem;
+  font-family: var(--font-heading);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--studio-muted);
+  background: var(--studio-card-sub);
+  border: 1.5px solid transparent;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  white-space: nowrap;
+}
+
+.section-jump-bar a:hover,
+.section-jump-bar a.is-active {
+  background: var(--yellow);
+  color: var(--black);
+  border-color: var(--black);
+}
+
+.studio-wrap section,
+.studio-wrap .card[id],
+.studio-wrap details[id] {
+  scroll-margin-top: 11rem;
+}
+
+/* 4. Form Inputs, Labels, Hints & Alignment */
+.studio-wrap .field {
+  gap: 0.35rem;
+  margin-bottom: 1.05rem;
+}
+
+.studio-wrap .field-grid-2 {
+  gap: 1rem;
+  align-items: start;
+  margin-bottom: 1.05rem;
+}
+
+.studio-wrap .nb-label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+}
+
+.studio-wrap .hint {
+  font-size: 0.82rem;
+  color: var(--studio-muted);
+  line-height: 1.45;
+}
+
+.studio-wrap .nb-input,
+.studio-wrap .nb-textarea,
+.studio-wrap .nb-select {
+  background: var(--studio-input-bg);
+  border: var(--studio-border);
+  box-shadow: none;
+  padding: 0.68rem 0.9rem;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  min-height: 46px;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.studio-wrap .nb-input::placeholder,
+.studio-wrap .nb-textarea::placeholder {
+  color: var(--studio-muted);
+  opacity: 0.72;
+}
+
+.studio-wrap .nb-input:hover,
+.studio-wrap .nb-textarea:hover,
+.studio-wrap .nb-select:hover {
+  border-color: var(--ink);
+}
+
+.studio-wrap .nb-input:focus-visible,
+.studio-wrap .nb-textarea:focus-visible,
+.studio-wrap .nb-select:focus-visible {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--studio-accent-ring);
+  transform: none;
+}
+
+.studio-wrap .nb-textarea {
+  min-height: 100px;
+  line-height: 1.55;
+}
+
+.studio-wrap .entry-card {
+  background: var(--studio-card-sub);
+  border: var(--studio-border);
+  box-shadow: none;
+  padding: 1rem 1.05rem;
+}
+
+.studio-wrap .entry-card-label {
+  background: var(--yellow);
+  color: var(--black);
+  letter-spacing: 0.05em;
+  padding: 0.18rem 0.5rem;
+}
+
+/* 5. Buttons & Badges inside studio — strong affordance without noise */
+.studio-wrap .btn {
+  border: var(--studio-border-strong);
+  box-shadow: 0 3px 0 0 rgba(0, 0, 0, 0.35);
+}
+
+.studio-wrap .btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.45);
+}
+
+.studio-wrap .btn:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.studio-wrap .badge {
+  border: var(--studio-border);
+  box-shadow: none;
+  padding: 0.25rem 0.6rem;
+}
+
+.studio-wrap .badge-yellow,
+.studio-wrap .badge-pink,
+.studio-wrap .badge-blue,
+.studio-wrap .badge-green,
+.studio-wrap .badge-orange,
+.studio-wrap .badge-purple,
+.studio-wrap .badge-cyan {
+  border: 1.5px solid var(--black);
+}
+
+/* 6. Template Picker — clearer selection & easier scanning */
+.studio-wrap .template-picker-ats {
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 0.7rem;
+}
+
+.studio-wrap .template-card {
+  border: var(--studio-border);
+  background: var(--studio-card-sub);
+  box-shadow: none;
+  padding: 0.72rem;
+}
+
+.studio-wrap .template-card:hover {
+  border-color: var(--yellow);
+  transform: translateY(-1px);
+}
+
+.studio-wrap .template-option input:checked + .template-card {
+  background: var(--yellow-light);
+  border: 2.5px solid var(--yellow);
+  box-shadow: 0 3px 0 0 rgba(0, 0, 0, 0.45);
+  transform: translateY(-1px);
+}
+
+.studio-wrap .template-name {
+  font-size: 0.86rem;
+  margin-top: 0.1rem;
+}
+
+.studio-wrap .template-desc {
+  font-size: 0.68rem;
+  color: var(--studio-muted);
+}
+
+.studio-wrap .accent-dot {
+  border: 2px solid var(--ink);
+  box-shadow: none;
+  width: 36px;
+  height: 36px;
+}
+
+.studio-wrap .accent-swatch input:checked + .accent-dot {
+  outline: 2.5px solid var(--ink);
+  outline-offset: 2px;
+  transform: scale(1.06);
+  box-shadow: none;
+}
+
+/* 7. Skill Chips & Quick Add */
+.studio-wrap .skill-chip {
+  border: 1.5px solid var(--black);
+  box-shadow: none;
+  font-size: 0.78rem;
+  padding: 0.28rem 0.6rem;
+}
+
+.studio-wrap .quick-skill-btn {
+  background: var(--studio-card-sub);
+  border: var(--studio-border);
+  font-size: 0.74rem;
+  padding: 0.24rem 0.55rem;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.studio-wrap .quick-skill-btn:hover {
+  background: var(--blue);
+  color: var(--black);
+  border-color: var(--black);
+}
+
+/* 8. Sticky Right Column: Score Panel + Live A4 Preview */
+.studio-wrap .studio-grid {
+  grid-template-columns: minmax(0, 1.03fr) minmax(0, 0.97fr);
+  gap: 1.65rem;
+}
+
+.studio-wrap .studio-preview-col {
+  top: 11rem;
+}
+
+.studio-wrap .score-panel .score-box {
+  border: 2px solid var(--black);
+  box-shadow: 3px 3px 0 0 rgba(0, 0, 0, 0.45);
+  min-width: 86px;
+  min-height: 76px;
+}
+
+.studio-wrap .score-num {
+  font-size: 2rem;
+}
+
+.studio-wrap .score-bar-track {
+  border: var(--studio-border);
+  height: 12px;
+  background: var(--studio-input-bg);
+}
+
+.studio-wrap .tips-list {
+  gap: 0.45rem;
+  margin-top: 0.9rem;
+}
+
+.studio-wrap .tips-list li {
+  font-size: 0.85rem;
+  line-height: 1.45;
+  padding: 0.55rem 0.75rem;
+  background: var(--studio-card-sub);
+  border: none;
+  border-left: 4px solid var(--yellow);
+}
+
+.studio-wrap .tips-list li.tip-ok {
+  background: var(--green-light);
+  border-left-color: var(--green);
+}
+
+.studio-wrap .ats-dim-row {
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.studio-wrap .ats-dim-track {
+  border: var(--studio-border);
+  background: var(--studio-input-bg);
+  height: 9px;
+}
+
+.studio-wrap .intel-box,
+.studio-wrap .version-item {
+  border: var(--studio-border);
+  background: var(--studio-card-sub);
+  padding: 0.75rem 0.9rem;
+}
+
+.studio-wrap .intel-box {
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.studio-wrap .version-meta {
+  font-size: 0.74rem;
+  color: var(--studio-muted);
+  margin-top: 0.15rem;
+}
+
+.preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.preview-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.studio-wrap .preview-frame {
+  border: var(--studio-border);
+  box-shadow: var(--studio-shadow);
+  background: var(--studio-card-sub);
+  padding: 1rem;
+  max-height: 720px;
+}
+
+.preview-frame.is-zoomed .resume-paper {
+  transform: scale(1.12);
+  transform-origin: top center;
+  margin-bottom: 12%;
+}
+
+.preview-frame.is-compact .resume-paper {
+  font-size: 10.5px;
+}
+
+/* 9. Bottom Export Card — clear visual contrast without loud glare */
+.studio-wrap .export-card {
+  background: var(--studio-card-bg);
+  border: 2px solid var(--yellow);
+  box-shadow: var(--studio-shadow);
+}
+
+/* 10. Alert Box readability */
+.studio-wrap .nb-alert {
+  border: var(--studio-border);
+  border-left: 5px solid var(--blue);
+  box-shadow: var(--studio-shadow);
+  padding: 0.95rem 1.15rem;
+  line-height: 1.5;
+}
+.studio-wrap .nb-alert-warn { border-left-color: var(--yellow); }
+.studio-wrap .nb-alert-error { border-left-color: var(--pink); }
+.studio-wrap .nb-alert-ok { border-left-color: var(--green); }
+
+/* 11. Job Cards / Plan Cards / Stat Cards */
+.studio-wrap .job-card {
+  background: var(--studio-card-bg);
+  border: var(--studio-border);
+  box-shadow: var(--studio-shadow);
+  padding: 1.4rem;
+}
+.studio-wrap .job-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--studio-shadow-hover);
+}
+.studio-wrap .stat-card {
+  border: var(--studio-border);
+  box-shadow: var(--studio-shadow);
+}
+
+/* Responsive adjustments for sticky bars */
+@media (max-width: 1024px) {
+  .studio-wrap .studio-grid {
+    grid-template-columns: 1fr;
+  }
+  .studio-wrap .studio-toolbar {
+    position: static;
+  }
+  .studio-wrap .studio-preview-col {
+    position: static;
+  }
+  .studio-wrap .card[id],
+  .studio-wrap details[id] {
+    scroll-margin-top: 5rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .studio-wrap .card {
+    padding: 1.1rem;
+  }
+  .section-jump-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 0.25rem;
+  }
+  .preview-frame.is-zoomed .resume-paper {
+    transform: none;
+    margin-bottom: 0;
+  }
+}
+
+@media print {
+  .section-jump-bar,
+  .preview-toolbar {
+    display: none !important;
+  }
+}
+

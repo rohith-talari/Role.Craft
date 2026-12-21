@@ -53,12 +53,25 @@
     <div class="studio-toolbar no-print">
       <div class="studio-toolbar-left">
         <span class="badge badge-yellow" id="draft-status">Draft: Auto-save On</span>
-        <span class="text-sm text-muted">Changes appear instantly in the live preview.</span>
+        <span class="text-sm text-muted">Changes update the live A4 preview instantly.</span>
       </div>
       <div class="studio-toolbar-right">
         <button type="button" class="btn btn-sm btn-blue" id="btn-load-sample">Load Sample</button>
         <button type="button" class="btn btn-sm btn-pink" id="btn-clear-draft">Clear Draft</button>
       </div>
+      <nav class="section-jump-bar" aria-label="Jump to resume section">
+        <a href="#template-section">01 Style</a>
+        <a href="#identity-section">02 Identity</a>
+        <a href="#summary-section">03 Summary</a>
+        <a href="#experience-section">04 Experience</a>
+        <a href="#education-section">05 Education</a>
+        <a href="#projects-section">06 Projects</a>
+        <a href="#skills-section">07 Skills</a>
+        <a href="#extras-section">08 Extras</a>
+        <a href="#jd-section">09 JD Match</a>
+        <a href="#versions-section">10 Versions</a>
+        <a href="#export-section">Export &darr;</a>
+      </nav>
     </div>
 
     <div class="studio-grid">
@@ -209,7 +222,7 @@
           </div>
 
           <!-- 02: PERSONAL DETAILS -->
-          <div class="card mb-md">
+          <div class="card mb-md" id="identity-section">
             <div class="card-header">
               <div>
                 <span class="section-label" style="margin-bottom:0.25rem;">02 &mdash; Identity</span>
@@ -232,13 +245,14 @@
             <div class="field-grid-2">
               <div class="field">
                 <label class="nb-label" for="email">Email <span class="req" aria-hidden="true">*</span></label>
-                <span id="email-hint" class="hint">Format: you@example.com</span>
                 <input class="nb-input" type="email" id="email" name="email" required autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="you@example.com" aria-describedby="email-hint" data-error="email-error">
+                <span id="email-hint" class="hint">Format: you@example.com</span>
                 <div id="email-error" class="error-msg"><span role="img" aria-label="Error">&#10060;</span> Enter a valid email address like you@example.com.</div>
               </div>
               <div class="field">
                 <label class="nb-label" for="phone">Phone <span class="req" aria-hidden="true">*</span></label>
                 <input class="nb-input" type="tel" id="phone" name="phone" required autocomplete="tel" inputmode="tel" enterkeyhint="next" placeholder="+91 XXXXX XXXXX" data-error="phone-error">
+                <span class="hint">Include country code if applying internationally.</span>
                 <div id="phone-error" class="error-msg"><span role="img" aria-label="Error">&#10060;</span> Enter a reachable phone number.</div>
               </div>
             </div>
@@ -261,7 +275,7 @@
           </div>
 
           <!-- 03: SUMMARY -->
-          <div class="card mb-md">
+          <div class="card mb-md" id="summary-section">
             <div class="card-header">
               <div>
                 <span class="section-label" style="margin-bottom:0.25rem;">03 &mdash; Pitch</span>
@@ -277,7 +291,7 @@
           </div>
 
           <!-- 04: EXPERIENCE -->
-          <div class="card mb-md">
+          <div class="card mb-md" id="experience-section">
             <div class="card-header">
               <div>
                 <span class="section-label" style="margin-bottom:0.25rem;">04 &mdash; Track Record</span>
@@ -290,7 +304,7 @@
           </div>
 
           <!-- 05: EDUCATION -->
-          <div class="card mb-md">
+          <div class="card mb-md" id="education-section">
             <div class="card-header">
               <div>
                 <span class="section-label" style="margin-bottom:0.25rem;">05 &mdash; Academics</span>
@@ -302,7 +316,7 @@
           </div>
 
           <!-- 06: PROJECTS -->
-          <div class="card mb-md">
+          <div class="card mb-md" id="projects-section">
             <div class="card-header">
               <div>
                 <span class="section-label" style="margin-bottom:0.25rem;">06 &mdash; Proof</span>
@@ -314,7 +328,7 @@
           </div>
 
           <!-- 07: SKILLS -->
-          <div class="card mb-md">
+          <div class="card mb-md" id="skills-section">
             <div class="card-header">
               <div>
                 <span class="section-label" style="margin-bottom:0.25rem;">07 &mdash; Stack</span>
@@ -340,7 +354,7 @@
           </div>
 
           <!-- 08: OPTIONAL EXTRAS -->
-          <details class="nb-details mb-md">
+          <details class="nb-details mb-md" id="extras-section">
             <summary>08 &mdash; Certifications &amp; Languages (Optional)</summary>
             <div class="nb-details-body">
               <div class="field">
@@ -395,14 +409,20 @@
           </details>
 
           <!-- ACTION BAR -->
-          <div class="card" style="background: var(--yellow-light);">
+          <div class="card export-card" id="export-section">
+            <div class="card-header">
+              <div>
+                <span class="section-label" style="margin-bottom:0.25rem;">Ready to Export</span>
+                <div class="card-title">Preview, Download &amp; Match Jobs</div>
+              </div>
+            </div>
             <div class="action-grid-2">
               <button type="submit" class="btn btn-primary" formaction="/">Full Preview &amp; Export</button>
               <button type="submit" class="btn btn-green" formaction="/generate_pdf">Download A4 PDF</button>
               <button type="submit" class="btn btn-yellow" formaction="/generate_docx">Download DOCX</button>
               <button type="submit" class="btn btn-blue" formaction="/analyze_and_match">Match Jobs &rarr;</button>
             </div>
-            <p class="hint mt-xs">Tip: Use <strong>Full Preview &amp; Export</strong> for a distraction-free sheet, ATS-friendly DOCX, and browser Print-to-PDF fallback.</p>
+            <p class="hint mt-sm">Tip: Use <strong>Full Preview &amp; Export</strong> for a distraction-free sheet, ATS-friendly DOCX, and browser Print-to-PDF fallback.</p>
           </div>
         </form>
       </div>
@@ -448,11 +468,16 @@
 
         <!-- LIVE RESUME PAPER PREVIEW -->
         <div id="live-preview-anchor">
-          <div class="flex flex-between items-center mb-xs">
+          <div class="preview-toolbar no-print">
             <span class="section-label" style="margin:0;">Live A4 Preview</span>
-            <button type="button" class="btn btn-xs no-print" id="btn-print-preview">Print / Save PDF</button>
+            <div class="preview-toolbar-actions">
+              <button type="button" class="btn btn-xs" id="btn-toggle-zoom" aria-pressed="false">Zoom +</button>
+              <button type="submit" class="btn btn-xs btn-green" form="resume-form" formaction="/generate_pdf">PDF</button>
+              <button type="submit" class="btn btn-xs btn-yellow" form="resume-form" formaction="/generate_docx">DOCX</button>
+              <button type="button" class="btn btn-xs" id="btn-print-preview">Print</button>
+            </div>
           </div>
-          <div class="preview-frame">
+          <div class="preview-frame" id="preview-frame">
             <div class="resume-paper rp-neubrutalist" id="live-preview"></div>
           </div>
         </div>
@@ -472,4 +497,54 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='builder.js') }}" defer></script>
+<script>
+  (function () {
+    'use strict';
+    var zoomBtn = document.getElementById('btn-toggle-zoom');
+    var frame = document.getElementById('preview-frame');
+    if (zoomBtn && frame) {
+      zoomBtn.addEventListener('click', function () {
+        var zoomed = frame.classList.toggle('is-zoomed');
+        zoomBtn.setAttribute('aria-pressed', zoomed ? 'true' : 'false');
+        zoomBtn.textContent = zoomed ? 'Zoom -' : 'Zoom +';
+      });
+    }
+
+    var jumpLinks = Array.prototype.slice.call(document.querySelectorAll('.section-jump-bar a'));
+    jumpLinks.forEach(function (link) {
+      link.addEventListener('click', function () {
+        var targetId = (link.getAttribute('href') || '').replace('#', '');
+        var el = targetId ? document.getElementById(targetId) : null;
+        if (el && el.tagName === 'DETAILS') {
+          el.open = true;
+        }
+        jumpLinks.forEach(function (a) { a.classList.remove('is-active'); });
+        link.classList.add('is-active');
+      });
+    });
+
+    if ('IntersectionObserver' in window && jumpLinks.length) {
+      var linkById = {};
+      var observed = [];
+      jumpLinks.forEach(function (link) {
+        var id = (link.getAttribute('href') || '').replace('#', '');
+        var el = id ? document.getElementById(id) : null;
+        if (el) {
+          linkById[id] = link;
+          observed.push(el);
+        }
+      });
+      var obs = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            jumpLinks.forEach(function (a) { a.classList.remove('is-active'); });
+            var active = linkById[entry.target.id];
+            if (active) active.classList.add('is-active');
+          }
+        });
+      }, { rootMargin: '-25% 0px -60% 0px', threshold: 0 });
+      observed.forEach(function (el) { obs.observe(el); });
+    }
+  })();
+</script>
 {% endblock %}

@@ -128,11 +128,19 @@ def _build_payment_email(details):
     return subject, plain_body, html_body
 
 
-def _send_via_resend(to_email, subject, plain_body, html_body):
-    api_key = (os.environ.get("RESEND_API_KEY") or "").strip()
+def _get_resend_api_key():
+    for name in ("RESEND_API_KEY", "RESEND_VERIFICATION_KEY", "RESEND_KEY"):
+        val = (os.environ.get(name) or "").strip()
+        if val:
+            return val
+    return ""
+
+
+def _send_via_resend(to_email, subject, plain_body, html_body, sender_name="Rolecraft"):
+    api_key = _get_resend_api_key()
     if not api_key:
         return None
-    from_email = (os.environ.get("RESEND_FROM_EMAIL") or "Rolecraft Billing <onboarding@resend.dev>").strip()
+    from_email = (os.environ.get("RESEND_FROM_EMAIL") or f"{sender_name} <onboarding@resend.dev>").strip()
     resp = requests.post(
         "https://api.resend.com/emails",
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
@@ -145,6 +153,13 @@ def _send_via_resend(to_email, subject, plain_body, html_body):
         },
         timeout=12,
     )
+    if resp.status_code == 401:
+        raise RuntimeError("Resend rejected the API key (HTTP 401). Check RESEND_API_KEY.")
+    if resp.status_code == 403:
+        raise RuntimeError(
+            "Resend sandbox sender (onboarding@resend.dev) can only email the Resend account owner. "
+            "Verify a custom domain in Resend and set RESEND_FROM_EMAIL to email other addresses."
+        )
     resp.raise_for_status()
     return "resend"
 
@@ -213,7 +228,7 @@ class NotificationService:
 
         try:
             # Prefer HTTPS Resend API (works reliably in serverless environments), fallback to SMTP
-            provider = _send_via_resend(recipient, subject, plain_body, html_body)
+            provider = _send_via_resend(recipient, subject, plain_body, html_body, sender_name="Rolecraft Billing")
             if not provider:
                 provider = _send_via_smtp(recipient, subject, plain_body, html_body)
             if not provider:
@@ -258,11 +273,13 @@ class NotificationService:
             '</div>'
         )
         try:
-            provider = _send_via_resend(to_email, subject, plain_body, html_body)
+            provider = _send_via_resend(to_email, subject, plain_body, html_body, sender_name="Rolecraft")
             if not provider:
                 provider = _send_via_smtp(to_email, subject, plain_body, html_body)
             if not provider:
-                return {"sent": False, "provider": None, "reason": "Email delivery is not configured (set RESEND_API_KEY)."}
+                return {"sent": False, "provider": None, "reason": "Email delivery is not configured (set RESEND_API_KEY in Vercel and redeploy)."}
             return {"sent": True, "provider": provider}
+        except RuntimeError as exc:
+            return {"sent": False, "provider": None, "reason": str(exc)}
         except Exception as exc:
             return {"sent": False, "provider": None, "reason": f"Email send failed ({type(exc).__name__})."}

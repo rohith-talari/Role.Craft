@@ -273,11 +273,20 @@ class NotificationService:
             '</div>'
         )
         try:
-            provider = _send_via_resend(to_email, subject, plain_body, html_body, sender_name="Rolecraft")
+            resend_err = None
+            provider = None
+            try:
+                provider = _send_via_resend(to_email, subject, plain_body, html_body, sender_name="Rolecraft")
+            except RuntimeError as exc:
+                resend_err = str(exc)
             if not provider:
                 provider = _send_via_smtp(to_email, subject, plain_body, html_body)
             if not provider:
-                return {"sent": False, "provider": None, "reason": "Email delivery is not configured (set RESEND_API_KEY in Vercel and redeploy)."}
+                return {
+                    "sent": False,
+                    "provider": None,
+                    "reason": resend_err or "Email delivery is not configured (set RESEND_API_KEY or SMTP_USER/SMTP_PASS in Vercel and redeploy).",
+                }
             return {"sent": True, "provider": provider}
         except RuntimeError as exc:
             return {"sent": False, "provider": None, "reason": str(exc)}

@@ -328,7 +328,7 @@ def generate_pdf():
         rendered = typo_css + "\n" + rendered
 
     try:
-        pdf_bytes = ResumeExportService.render_pdf(rendered, template_key=ctx["template_key"])
+        pdf_bytes = ResumeExportService.render_pdf(rendered, template_key=ctx["template_key"], ctx=ctx)
     except Exception as exc:
         return (
             render_template(

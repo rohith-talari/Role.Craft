@@ -220,26 +220,34 @@ class ResumeExportService:
     """Exports resumes to selectable A4 PDF and ATS-friendly DOCX."""
 
     @staticmethod
-    def render_pdf(html_string, template_key="executive"):
+    def render_pdf(html_string, template_key="executive", ctx=None):
         config = get_pdfkit_config()
-        if config is None:
-            raise RuntimeError("wkhtmltopdf was not found on this machine.")
+        if config is not None:
+            is_edge_to_edge = template_key in ("neubrutalist", "modern")
+            margin_mm = "0mm" if is_edge_to_edge else ("9.5mm" if template_key == "compact" else "14mm")
+            options = {
+                "page-size": "A4",
+                "margin-top": margin_mm,
+                "margin-right": margin_mm if is_edge_to_edge else ("11mm" if template_key == "compact" else "14mm"),
+                "margin-bottom": margin_mm,
+                "margin-left": margin_mm if is_edge_to_edge else ("11mm" if template_key == "compact" else "14mm"),
+                "encoding": "UTF-8",
+                "print-media-type": None,
+                "enable-local-file-access": None,
+                "disable-smart-shrinking": None,
+                "quiet": None,
+            }
+            try:
+                return pdfkit.from_string(html_string, False, options=options, configuration=config)
+            except Exception:
+                if ctx is None:
+                    raise
 
-        is_edge_to_edge = template_key in ("neubrutalist", "modern")
-        margin_mm = "0mm" if is_edge_to_edge else ("9.5mm" if template_key == "compact" else "14mm")
-        options = {
-            "page-size": "A4",
-            "margin-top": margin_mm,
-            "margin-right": margin_mm if is_edge_to_edge else ("11mm" if template_key == "compact" else "14mm"),
-            "margin-bottom": margin_mm,
-            "margin-left": margin_mm if is_edge_to_edge else ("11mm" if template_key == "compact" else "14mm"),
-            "encoding": "UTF-8",
-            "print-media-type": None,
-            "enable-local-file-access": None,
-            "disable-smart-shrinking": None,
-            "quiet": None,
-        }
-        return pdfkit.from_string(html_string, False, options=options, configuration=config)
+        # Pure-Python selectable-text A4 PDF generator (works on Vercel serverless with no wkhtmltopdf)
+        if ctx is not None:
+            from services.pdf_fallback_service import render_resume_pdf_reportlab
+            return render_resume_pdf_reportlab(ctx)
+        raise RuntimeError("wkhtmltopdf was not found and no resume context was supplied for fallback PDF generation.")
 
     @staticmethod
     def render_docx(ctx):

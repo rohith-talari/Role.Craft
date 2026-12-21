@@ -722,11 +722,10 @@ def api_audit_report_detail(report_id):
     """Retrieve or delete a saved Resume Audit report scoped to current account."""
     uid = _current_user_id()
     if request.method == "DELETE":
-        existing = AuditReportService.get_report(report_id, user_id=uid)
+        obj_key = AuditReportService.get_storage_key(report_id, user_id=uid)
         ok = AuditReportService.delete_report(report_id, user_id=uid)
         if not ok:
             return jsonify({"error": "Audit report not found."}), 404
-        obj_key = (existing or {}).get("storage_object_key", "")
         if obj_key and ObjectStorageService.is_configured():
             try:
                 ObjectStorageService.delete_object(obj_key)
@@ -742,16 +741,27 @@ def api_audit_report_detail(report_id):
 
 @app.route("/api/audit/reports/<int:report_id>/file", methods=["GET"])
 def api_audit_report_file(report_id):
-    """Redirect owner to a short-lived presigned private Neon Object Storage URL."""
+    """Redirect owner to a short-lived presigned private Neon Object Storage URL, or serve extracted text fallback."""
     uid = _current_user_id()
     rep = AuditReportService.get_report(report_id, user_id=uid)
     if not rep:
         return jsonify({"error": "Audit report not found."}), 404
     obj_key = rep.get("storage_object_key", "")
-    if not obj_key or not ObjectStorageService.is_configured():
-        return jsonify({"error": "No stored file available for this audit report."}), 404
-    signed_url = ObjectStorageService.presign_get_url(obj_key, expires_in=300)
-    return redirect(signed_url, code=302)
+    if obj_key and ObjectStorageService.is_configured():
+        try:
+            signed_url = ObjectStorageService.presign_get_url(obj_key, expires_in=300)
+            return redirect(signed_url, code=302)
+        except Exception:
+            pass
+    # Fallback: serve extracted text so audited resume content is always viewable
+    raw_text = rep.get("resume_text") or ""
+    if raw_text:
+        fname = safe_filename(rep.get("resume_label") or "resume") + "_extracted.txt"
+        resp = make_response(raw_text)
+        resp.headers["Content-Type"] = "text/plain; charset=utf-8"
+        resp.headers["Content-Disposition"] = f'inline; filename="{fname}"'
+        return resp
+    return jsonify({"error": "No stored file or extracted text available for this audit report."}), 404
 
 
 @app.route("/terms", methods=["GET"])

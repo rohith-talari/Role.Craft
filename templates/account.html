@@ -121,8 +121,11 @@
                 &bull; {{ rep.created_at[:10] }}
               </div>
             </div>
-            <div class="flex">
+            <div class="flex flex-wrap">
               <a href="{{ url_for('resume_audit_page') }}?report={{ rep.id }}" class="btn btn-xs btn-blue">View Audit</a>
+              {% if rep.storage_object_key or rep.resume_source == 'upload' %}
+              <a href="/api/audit/reports/{{ rep.id }}/file" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-yellow">File</a>
+              {% endif %}
               <button type="button" class="btn btn-xs btn-pink btn-del-acct-audit" data-audit-id="{{ rep.id }}">Delete</button>
             </div>
           </div>

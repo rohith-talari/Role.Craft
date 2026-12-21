@@ -35,7 +35,7 @@ def _row_to_dict(row, include_full=True):
         ):
             try:
                 item[key] = json.loads(row[col] or json.dumps(default))
-            except ValueError:
+            except (TypeError, ValueError):
                 item[key] = default
     return item
 
@@ -124,7 +124,7 @@ class AuditReportService:
     @staticmethod
     def get_report(report_id, user_id=None):
         init_db()
-        with get_connection() as conn:
+        with get_connection(readonly=True) as conn:
             if user_id:
                 row = conn.execute(
                     "SELECT * FROM audit_reports WHERE id = ? AND user_id = ?",
@@ -136,6 +136,23 @@ class AuditReportService:
                     (int(report_id),),
                 ).fetchone()
         return _row_to_dict(row, include_full=True) if row else None
+
+    @staticmethod
+    def get_storage_key(report_id, user_id=None):
+        """Lightweight single-column lookup for fast delete cleanup."""
+        init_db()
+        with get_connection(readonly=True) as conn:
+            if user_id:
+                row = conn.execute(
+                    "SELECT storage_object_key FROM audit_reports WHERE id = ? AND user_id = ?",
+                    (int(report_id), int(user_id)),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    "SELECT storage_object_key FROM audit_reports WHERE id = ? AND user_id IS NULL",
+                    (int(report_id),),
+                ).fetchone()
+        return (row["storage_object_key"] or "") if row else ""
 
     @staticmethod
     def link_optimized_version(report_id, version_id, user_id=None):

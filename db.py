@@ -486,32 +486,43 @@ class _SqliteConnection:
 
 
 def _open_raw_postgres(url, autocommit=False):
-    import pg8000.dbapi
+    # Prefer psycopg v3 (libpq) with prepare_threshold=None for 100% Neon PgBouncer safety & speed.
+    try:
+        import psycopg
 
-    parsed = urlparse(url)
-    host = parsed.hostname or ""
-    port = parsed.port or 5432
-    database = (parsed.path or "/neondb").lstrip("/") or "neondb"
-    user = unquote(parsed.username or "")
-    password = unquote(parsed.password or "")
-    qs = parse_qs(parsed.query)
-    sslmode = (qs.get("sslmode", [""])[0] or "").lower()
+        return psycopg.connect(
+            url,
+            autocommit=bool(autocommit),
+            prepare_threshold=None,
+            connect_timeout=15,
+        )
+    except ImportError:
+        import pg8000.dbapi
 
-    ssl_context = None
-    if sslmode != "disable" and (sslmode in ("require", "verify-ca", "verify-full") or "neon.tech" in host or host not in ("localhost", "127.0.0.1")):
-        ssl_context = ssl.create_default_context()
+        parsed = urlparse(url)
+        host = parsed.hostname or ""
+        port = parsed.port or 5432
+        database = (parsed.path or "/neondb").lstrip("/") or "neondb"
+        user = unquote(parsed.username or "")
+        password = unquote(parsed.password or "")
+        qs = parse_qs(parsed.query)
+        sslmode = (qs.get("sslmode", [""])[0] or "").lower()
 
-    conn = pg8000.dbapi.connect(
-        user=user,
-        password=password,
-        host=host,
-        port=port,
-        database=database,
-        ssl_context=ssl_context,
-        timeout=15,
-    )
-    conn.autocommit = bool(autocommit)
-    return conn
+        ssl_context = None
+        if sslmode != "disable" and (sslmode in ("require", "verify-ca", "verify-full") or "neon.tech" in host or host not in ("localhost", "127.0.0.1")):
+            ssl_context = ssl.create_default_context()
+
+        conn = pg8000.dbapi.connect(
+            user=user,
+            password=password,
+            host=host,
+            port=port,
+            database=database,
+            ssl_context=ssl_context,
+            timeout=15,
+        )
+        conn.autocommit = bool(autocommit)
+        return conn
 
 
 def _connect_postgres(url, readonly=False):

@@ -36,10 +36,51 @@
     return box;
   }
 
-  function renderReport(report) {
+  function renderReport(report, shouldScroll) {
     currentReport = report;
     document.getElementById('audit-empty-state').hidden = true;
     document.getElementById('audit-results').hidden = false;
+
+    // Header metadata + View File / Open in Builder / Extracted Text
+    var rTitle = document.getElementById('audit-report-title');
+    var rSub = document.getElementById('audit-report-sub');
+    var fileBtn = document.getElementById('audit-open-file-btn');
+    var builderBtn = document.getElementById('audit-open-builder-btn');
+    var extDetails = document.getElementById('audit-extracted-details');
+    var extText = document.getElementById('audit-extracted-text');
+    if (rTitle) rTitle.textContent = report.resume_label || ('Audit Report #' + report.id);
+    if (rSub) {
+      var dateStr = report.created_at ? String(report.created_at).slice(0, 10) : '';
+      rSub.textContent = 'Source: ' + (report.resume_source || 'upload') + (dateStr ? ' \u2022 ' + dateStr : '') + (report.storage_object_key ? ' \u2022 File stored privately' : '');
+    }
+    if (fileBtn) {
+      if (report.storage_object_key || report.resume_text) {
+        fileBtn.href = '/api/audit/reports/' + report.id + '/file';
+        fileBtn.textContent = report.storage_object_key ? 'Open Original File' : 'View Extracted Text';
+        fileBtn.hidden = false;
+      } else {
+        fileBtn.hidden = true;
+      }
+    }
+    if (builderBtn) {
+      var linkedVerId = report.optimized_version_id || report.resume_version_id;
+      if (linkedVerId) {
+        builderBtn.href = '/?version=' + linkedVerId;
+        builderBtn.hidden = false;
+      } else {
+        builderBtn.hidden = true;
+      }
+    }
+    if (extDetails && extText) {
+      if (report.resume_text && report.resume_text.trim()) {
+        extText.textContent = report.resume_text;
+        extDetails.open = false;
+        extDetails.hidden = false;
+      } else {
+        extText.textContent = '';
+        extDetails.hidden = true;
+      }
+    }
 
     var jd = report.jd_compatibility || {};
     var ats = report.ats_validation || {};
@@ -179,6 +220,10 @@
         recsWrap.append(label);
       });
     }
+    if (shouldScroll) {
+      var anchor = document.getElementById('audit-results-anchor');
+      if (anchor) anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   function refreshHistory() {
@@ -201,23 +246,50 @@
             'JD: ' + Math.round(rep.jd_match_score || 0) + '/100 \u2022 ATS: ' +
             Math.round(rep.ats_score || 0) + '/100 \u2022 ' + rep.resume_source
           ));
-          var actions = el('div', 'flex');
+          var actions = el('div', 'flex flex-wrap');
           var viewBtn = el('button', 'btn btn-xs btn-blue', 'View');
           viewBtn.type = 'button';
           viewBtn.addEventListener('click', function () {
+            viewBtn.disabled = true;
+            viewBtn.textContent = 'Loading...';
             fetch('/api/audit/reports/' + rep.id)
-              .then(function (r) { return r.ok ? r.json() : null; })
+              .then(safeParseJsonResp)
               .then(function (res) {
-                if (res && res.report) {
+                if (res.ok && res.body && res.body.report) {
                   document.getElementById('audit-compare-card').hidden = true;
-                  renderReport(res.report);
+                  renderReport(res.body.report, true);
                   if (window.showToast) window.showToast('Loaded audit report #' + rep.id, 'info');
+                } else {
+                  if (window.showToast) window.showToast((res.body && res.body.error) || 'Could not load audit report.', 'error');
                 }
+              })
+              .catch(function () {
+                if (window.showToast) window.showToast('Network error loading audit report.', 'error');
+              })
+              .finally(function () {
+                viewBtn.disabled = false;
+                viewBtn.textContent = 'View';
               });
           });
+          if (rep.storage_object_key || rep.resume_source === 'upload') {
+            var fileLink = el('a', 'btn btn-xs btn-yellow', 'File');
+            fileLink.href = '/api/audit/reports/' + rep.id + '/file';
+            fileLink.target = '_blank';
+            fileLink.rel = 'noopener noreferrer';
+            actions.append(viewBtn, fileLink);
+          } else {
+            actions.append(viewBtn);
+          }
+          var verLinkId = rep.optimized_version_id || rep.resume_version_id;
+          if (verLinkId) {
+            var bLink = el('a', 'btn btn-xs btn-green', 'Builder');
+            bLink.href = '/?version=' + verLinkId;
+            actions.append(bLink);
+          }
           var delBtn = el('button', 'btn btn-xs btn-pink', 'Delete');
           delBtn.type = 'button';
           delBtn.addEventListener('click', function () {
+            delBtn.disabled = true;
             fetch('/api/audit/reports/' + rep.id, { method: 'DELETE' })
               .then(function (r) {
                 if (r.ok) {
@@ -228,11 +300,13 @@
                     document.getElementById('audit-empty-state').hidden = false;
                   }
                   if (window.showToast) window.showToast('Audit report deleted.', 'info');
+                } else {
+                  if (window.showToast) window.showToast('Could not delete audit report.', 'error');
                 }
                 refreshHistory();
               });
           });
-          actions.append(viewBtn, delBtn);
+          actions.append(delBtn);
           row.append(info, actions);
           listEl.append(row);
         });

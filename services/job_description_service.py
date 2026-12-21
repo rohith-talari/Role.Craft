@@ -74,7 +74,7 @@ class JobDescriptionService:
     @staticmethod
     def get_by_id(jd_id):
         init_db()
-        with get_connection() as conn:
+        with get_connection(readonly=True) as conn:
             row = conn.execute(
                 "SELECT id, title, company, raw_text, parsed_json, created_at FROM job_descriptions WHERE id = ?",
                 (jd_id,),

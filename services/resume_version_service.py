@@ -118,7 +118,7 @@ class ResumeVersionService:
     @staticmethod
     def get_version(version_id, user_id=None):
         init_db()
-        with get_connection() as conn:
+        with get_connection(readonly=True) as conn:
             if user_id:
                 row = conn.execute(
                     "SELECT * FROM resume_versions WHERE id = ? AND user_id = ?",

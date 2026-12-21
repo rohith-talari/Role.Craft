@@ -3,13 +3,17 @@ AuthService — Secure user registration, login, password hashing (Werkzeug),
 role-based access control, account deletion, and GDPR-style JSON data export.
 """
 
+import hashlib
+import hmac
 import json
 import os
 import re
-from datetime import datetime, timezone
+import secrets
+from datetime import datetime, timedelta, timezone
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from db import get_connection, init_db
+from services.notification_service import NotificationService
 
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
 
@@ -18,15 +22,21 @@ class AuthError(ValueError):
     """Raised on validation or authentication failure."""
 
 
+def _hash_otp(user_id, code):
+    return hashlib.sha256(f"rc_otp:{int(user_id)}:{str(code).strip()}".encode("utf-8")).hexdigest()
+
+
 def _sanitize_user(row):
     if not row:
         return None
+    keys = set(row.keys())
     return {
         "id": row["id"],
         "email": row["email"],
         "full_name": row["full_name"],
         "role": row["role"],
         "is_active": bool(row["is_active"]),
+        "email_verified": bool(row["email_verified"]) if "email_verified" in keys else False,
         "created_at": row["created_at"],
     }
 
@@ -71,7 +81,94 @@ class AuthService:
             )
             conn.commit()
             row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        # Best-effort verification code email (never blocks account registration)
+        try:
+            AuthService.issue_verification_code(user_id)
+        except Exception:
+            pass
         return _sanitize_user(row)
+
+    @staticmethod
+    def issue_verification_code(user_id):
+        """Generate a 6-digit OTP (stored hashed, 15-min TTL) and email via Resend/SMTP."""
+        init_db()
+        uid = int(user_id)
+        with get_connection(readonly=True) as conn:
+            row = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+        if not row or not row["is_active"]:
+            raise AuthError("Account not found.")
+        if row["email_verified"]:
+            return {"already_verified": True, "sent": False}
+
+        code = f"{secrets.randbelow(900000) + 100000:06d}"
+        code_hash = _hash_otp(uid, code)
+        expires_at = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
+        now = datetime.now(timezone.utc).isoformat()
+
+        with get_connection() as conn:
+            conn.execute(
+                """
+                UPDATE users
+                SET verification_code_hash = ?, verification_expires_at = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (code_hash, expires_at, now, uid),
+            )
+            conn.commit()
+
+        result = NotificationService.send_verification_email(row["email"], row["full_name"], code)
+        return {
+            "sent": bool(result.get("sent")),
+            "reason": result.get("reason", ""),
+        }
+
+    @staticmethod
+    def verify_email_code(user_id, code):
+        """Verify 6-digit email OTP using constant-time digest comparison."""
+        init_db()
+        uid = int(user_id)
+        clean_code = re.sub(r"\D", "", str(code or ""))
+        if len(clean_code) != 6:
+            raise AuthError("Enter the 6-digit verification code sent to your email.")
+
+        with get_connection(readonly=True) as conn:
+            row = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+        if not row or not row["is_active"]:
+            raise AuthError("Account not found.")
+        if row["email_verified"]:
+            return _sanitize_user(row)
+
+        stored_hash = row["verification_code_hash"] or ""
+        expires_at = row["verification_expires_at"] or ""
+        if not stored_hash or not expires_at:
+            raise AuthError("No active verification code found. Click Send Code first.")
+
+        try:
+            exp_dt = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+            if exp_dt.tzinfo is None:
+                exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+        except ValueError:
+            raise AuthError("Verification code expired. Please request a new code.")
+        if datetime.now(timezone.utc) > exp_dt:
+            raise AuthError("Verification code expired. Please request a new code.")
+
+        expected_hash = _hash_otp(uid, clean_code)
+        if not hmac.compare_digest(stored_hash, expected_hash):
+            raise AuthError("Invalid verification code. Please double-check and try again.")
+
+        now = datetime.now(timezone.utc).isoformat()
+        with get_connection() as conn:
+            conn.execute(
+                """
+                UPDATE users
+                SET email_verified = 1, verification_code_hash = '', verification_expires_at = '', updated_at = ?
+                WHERE id = ?
+                """,
+                (now, uid),
+            )
+            conn.commit()
+            updated = conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+        return _sanitize_user(updated)
 
     @staticmethod
     def authenticate(email, password):

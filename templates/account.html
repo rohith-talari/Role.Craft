@@ -30,7 +30,7 @@
       <div class="card mb-md">
         <div class="card-header">
           <div>
-            <div class="card-title">{{ current_user.full_name or current_user.email }}</div>
+            <div class="card-title">{{ current_user.full_name or current_user.email }} {% if current_user.email_verified %}<span class="badge badge-green" style="vertical-align:middle; margin-left:0.35rem;">Verified</span>{% else %}<span class="badge badge-yellow" style="vertical-align:middle; margin-left:0.35rem;">Unverified</span>{% endif %}</div>
             <div class="hint">{{ current_user.email }} &bull; Role: <strong>{{ current_user.role }}</strong> &bull; Plan Status: <strong>{{ subscription.status }}</strong>{% if subscription.razorpay_order_id %} &bull; Order: <strong>{{ subscription.razorpay_order_id }}</strong>{% endif %}{% if subscription.current_period_end %} &bull; Valid until: <strong>{{ subscription.current_period_end[:10] }}</strong>{% endif %}</div>
           </div>
           <span class="badge badge-yellow">{{ subscription.plan_code|upper }}</span>
@@ -43,6 +43,21 @@
           <button type="button" class="btn btn-sm btn-pink" id="btn-del-account">Delete Account</button>
         </div>
       </div>
+
+      {% if not current_user.email_verified %}
+      <div class="card mb-md" id="verify-email-card" style="border-color: var(--yellow);">
+        <div class="card-header">
+          <div class="card-title">Verify Your Email Address</div>
+          <span class="badge badge-yellow">Action Needed</span>
+        </div>
+        <p class="hint mb-sm">Enter the 6-digit verification code sent to <strong>{{ current_user.email }}</strong> (expires in 15 minutes).</p>
+        <div class="skill-input-row">
+          <input class="nb-input" type="text" id="verify-code-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code">
+          <button type="button" class="btn btn-sm btn-green" id="btn-verify-email">Verify Email</button>
+          <button type="button" class="btn btn-sm btn-blue" id="btn-resend-code">Send / Resend Code</button>
+        </div>
+      </div>
+      {% endif %}
 
       <!-- RESUME HISTORY -->
       <div class="card mb-md">
@@ -283,6 +298,46 @@
         if (window.confirm('Permanently delete your account and associated data?')) {
           fetch('/api/account/delete', { method: 'DELETE' }).then(function () { window.location.href = '/'; });
         }
+      });
+    }
+    var verifyBtn = document.getElementById('btn-verify-email');
+    if (verifyBtn) {
+      verifyBtn.addEventListener('click', function () {
+        var code = (document.getElementById('verify-code-input').value || '').trim();
+        verifyBtn.disabled = true;
+        fetch('/api/auth/verify-email', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: code })
+        }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+          .then(function (res) {
+            if (res.ok) {
+              if (window.showToast) window.showToast('Email verified!', 'success');
+              window.setTimeout(function () { window.location.reload(); }, 600);
+            } else if (window.showToast) {
+              window.showToast(res.body.error || 'Invalid code.', 'error');
+            }
+          })
+          .finally(function () { verifyBtn.disabled = false; });
+      });
+    }
+    var resendBtn = document.getElementById('btn-resend-code');
+    if (resendBtn) {
+      resendBtn.addEventListener('click', function () {
+        resendBtn.disabled = true;
+        resendBtn.textContent = 'Sending...';
+        fetch('/api/auth/send-verification', { method: 'POST' })
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+          .then(function (res) {
+            if (res.ok && res.body.sent) {
+              if (window.showToast) window.showToast('Verification code sent! Check your inbox.', 'success');
+            } else if (window.showToast) {
+              window.showToast(res.body.error || 'Could not send verification email.', 'error');
+            }
+          })
+          .finally(function () {
+            resendBtn.disabled = false;
+            resendBtn.textContent = 'Send / Resend Code';
+          });
       });
     }
   })();

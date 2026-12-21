@@ -622,6 +622,9 @@ def _init_postgres_db(now):
             full_name TEXT DEFAULT '',
             role TEXT DEFAULT 'user',
             is_active INTEGER DEFAULT 1,
+            email_verified INTEGER DEFAULT 0,
+            verification_code_hash TEXT DEFAULT '',
+            verification_expires_at TEXT DEFAULT '',
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
         )
@@ -804,6 +807,9 @@ def _init_postgres_db(now):
         _ensure_pg_column(conn, "user_subscriptions", "razorpay_payment_id", "TEXT DEFAULT ''")
         _ensure_pg_column(conn, "payment_transactions", "admin_email_sent_at", "TEXT DEFAULT ''")
         _ensure_pg_column(conn, "subscription_plans", "daily_price_inr", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_pg_column(conn, "users", "email_verified", "INTEGER DEFAULT 0")
+        _ensure_pg_column(conn, "users", "verification_code_hash", "TEXT DEFAULT ''")
+        _ensure_pg_column(conn, "users", "verification_expires_at", "TEXT DEFAULT ''")
         _seed_default_plans(conn, now)
         conn.commit()
 
@@ -879,6 +885,9 @@ def _init_sqlite_db(now):
                 full_name TEXT DEFAULT '',
                 role TEXT DEFAULT 'user',
                 is_active INTEGER DEFAULT 1,
+                email_verified INTEGER DEFAULT 0,
+                verification_code_hash TEXT DEFAULT '',
+                verification_expires_at TEXT DEFAULT '',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             );
@@ -1013,6 +1022,9 @@ def _init_sqlite_db(now):
         _ensure_sqlite_column(conn, "user_subscriptions", "razorpay_payment_id", "TEXT DEFAULT ''")
         _ensure_sqlite_column(conn, "payment_transactions", "admin_email_sent_at", "TEXT DEFAULT ''")
         _ensure_sqlite_column(conn, "subscription_plans", "daily_price_inr", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_sqlite_column(conn, "users", "email_verified", "INTEGER DEFAULT 0")
+        _ensure_sqlite_column(conn, "users", "verification_code_hash", "TEXT DEFAULT ''")
+        _ensure_sqlite_column(conn, "users", "verification_expires_at", "TEXT DEFAULT ''")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_resume_versions_user ON resume_versions(user_id);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_audit_reports_user ON audit_reports(user_id);")
 
@@ -1040,11 +1052,12 @@ def _pg_schema_ready(conn):
             (table_name = 'audit_reports' AND column_name = 'storage_object_key') OR
             (table_name = 'user_subscriptions' AND column_name = 'razorpay_order_id') OR
             (table_name = 'payment_transactions' AND column_name = 'admin_email_sent_at') OR
-            (table_name = 'subscription_plans' AND column_name = 'daily_price_inr')
+            (table_name = 'subscription_plans' AND column_name = 'daily_price_inr') OR
+            (table_name = 'users' AND column_name = 'email_verified')
           )
         """
     ).fetchone()[0]
-    if col_cnt < 4:
+    if col_cnt < 5:
         return False
     # Also ensure daily_pass seed row exists
     daily_exists = conn.execute(

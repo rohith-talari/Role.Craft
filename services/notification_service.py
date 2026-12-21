@@ -233,3 +233,36 @@ class NotificationService:
                 {"error_type": type(exc).__name__},
             )
             return {"sent": False, "provider": None, "reason": type(exc).__name__}
+
+    @staticmethod
+    def send_verification_email(to_email, full_name, code):
+        """Send a 6-digit account verification code via Resend (or SMTP fallback)."""
+        display_name = html.escape(str(full_name or "").strip() or "there")
+        safe_code = html.escape(str(code))
+        subject = f"Verify your Rolecraft account — Code: {code}"
+        plain_body = (
+            f"Hi {full_name or 'there'},\n\n"
+            f"Your Rolecraft email verification code is: {code}\n\n"
+            "This code expires in 15 minutes. If you did not create a Rolecraft account, you can ignore this email.\n"
+        )
+        html_body = (
+            '<div style="font-family:Arial,sans-serif;color:#111;max-width:520px;">'
+            '<h2 style="margin:0 0 12px;padding:12px 14px;background:#FFD23F;border:3px solid #000;">'
+            'Verify your Rolecraft account</h2>'
+            f'<p style="margin:0 0 12px;">Hi {display_name},</p>'
+            '<p style="margin:0 0 12px;">Enter this 6-digit code in your Account page to verify your email:</p>'
+            f'<div style="font-family:monospace;font-size:28px;font-weight:800;letter-spacing:6px;'
+            f'padding:14px 18px;background:#F5F0E8;border:3px solid #000;display:inline-block;">{safe_code}</div>'
+            '<p style="margin:14px 0 0;font-size:12px;color:#555;">'
+            'This code expires in 15 minutes. If you did not request this, you can safely ignore this email.</p>'
+            '</div>'
+        )
+        try:
+            provider = _send_via_resend(to_email, subject, plain_body, html_body)
+            if not provider:
+                provider = _send_via_smtp(to_email, subject, plain_body, html_body)
+            if not provider:
+                return {"sent": False, "provider": None, "reason": "Email delivery is not configured (set RESEND_API_KEY)."}
+            return {"sent": True, "provider": provider}
+        except Exception as exc:
+            return {"sent": False, "provider": None, "reason": f"Email send failed ({type(exc).__name__})."}

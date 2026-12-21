@@ -1104,6 +1104,36 @@ def api_auth_logout():
     return jsonify({"logged_out": True})
 
 
+@app.route("/api/auth/send-verification", methods=["POST"])
+def api_auth_send_verification():
+    user = _current_user()
+    if not user:
+        return jsonify({"error": "Authentication required."}), 401
+    try:
+        res = AuthService.issue_verification_code(user["id"])
+    except AuthError as exc:
+        return jsonify({"error": str(exc)}), 400
+    if res.get("already_verified"):
+        return jsonify({"already_verified": True, "sent": False})
+    if not res.get("sent"):
+        return jsonify({"sent": False, "error": res.get("reason") or "Verification email could not be sent."}), 503
+    return jsonify({"sent": True, "message": "Verification code sent to your email."})
+
+
+@app.route("/api/auth/verify-email", methods=["POST"])
+def api_auth_verify_email():
+    user = _current_user()
+    if not user:
+        return jsonify({"error": "Authentication required."}), 401
+    payload = request.get_json(silent=True) or {}
+    try:
+        updated = AuthService.verify_email_code(user["id"], payload.get("code", ""))
+    except AuthError as exc:
+        return jsonify({"error": str(exc)}), 400
+    g._cached_user = updated
+    return jsonify({"verified": True, "user": updated})
+
+
 @app.route("/api/account/export", methods=["GET"])
 def api_account_export():
     user = _current_user()

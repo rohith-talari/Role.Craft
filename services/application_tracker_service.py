@@ -24,7 +24,7 @@ class ApplicationTrackerService:
     @staticmethod
     def list_applications(user_id=None):
         init_db()
-        with get_connection() as conn:
+        with get_connection(readonly=True) as conn:
             if user_id:
                 rows = conn.execute("SELECT * FROM applications WHERE user_id = ? ORDER BY id DESC", (int(user_id),)).fetchall()
             else:

@@ -90,7 +90,7 @@ class AuthService:
         if not user_id:
             return None
         init_db()
-        with get_connection() as conn:
+        with get_connection(readonly=True) as conn:
             row = conn.execute("SELECT * FROM users WHERE id = ?", (int(user_id),)).fetchone()
         return _sanitize_user(row) if (row and row["is_active"]) else None
 

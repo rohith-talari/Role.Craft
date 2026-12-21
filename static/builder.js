@@ -521,6 +521,8 @@
 
   /* --- Live ATS Effectiveness Audit (/api/analyze) --- */
   var analyzeTimer = null;
+  var analyzeController = null;
+  var lastAnalyzeKey = '';
   function runAnalysis(state) {
     var payload = {
       name: state.name,
@@ -538,17 +540,30 @@
       job_description: state.job_description
     };
 
+    var payloadKey = JSON.stringify(payload);
+    if (payloadKey === lastAnalyzeKey) return;
+    lastAnalyzeKey = payloadKey;
+
+    if (analyzeController && typeof analyzeController.abort === 'function') {
+      analyzeController.abort();
+    }
+    analyzeController = (typeof AbortController === 'function') ? new AbortController() : null;
+
     fetch('/api/analyze', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: payloadKey,
+      signal: analyzeController ? analyzeController.signal : undefined
     })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (res) {
         if (!res) return;
         renderAnalysis(res);
       })
-      .catch(function () { });
+      .catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        lastAnalyzeKey = '';
+      });
   }
 
   function renderAnalysis(res) {
@@ -684,7 +699,7 @@
     clearTimeout(analyzeTimer);
     analyzeTimer = setTimeout(function () {
       runAnalysis(state);
-    }, 220);
+    }, 320);
   }
 
   var updateFrame = null;

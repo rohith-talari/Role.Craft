@@ -136,7 +136,7 @@ class CandidateProfileService:
     def get_master_profile(user_id=None):
         """Retrieve master profile for the signed-in account (or guest slot)."""
         init_db()
-        with get_connection() as conn:
+        with get_connection(readonly=True) as conn:
             if user_id:
                 row = conn.execute("SELECT profile_json, updated_at FROM user_profiles WHERE user_id = ?", (int(user_id),)).fetchone()
             else:

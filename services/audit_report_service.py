@@ -104,15 +104,19 @@ class AuditReportService:
     @staticmethod
     def list_reports(limit=30, user_id=None):
         init_db()
-        with get_connection() as conn:
+        cols = (
+            "id, resume_label, resume_source, resume_version_id, jd_id, "
+            "jd_match_score, ats_score, optimized_version_id, storage_object_key, created_at"
+        )
+        with get_connection(readonly=True) as conn:
             if user_id:
                 rows = conn.execute(
-                    "SELECT * FROM audit_reports WHERE user_id = ? ORDER BY id DESC LIMIT ?",
+                    f"SELECT {cols} FROM audit_reports WHERE user_id = ? ORDER BY id DESC LIMIT ?",
                     (int(user_id), int(limit)),
                 ).fetchall()
             else:
                 rows = conn.execute(
-                    "SELECT * FROM audit_reports WHERE user_id IS NULL ORDER BY id DESC LIMIT ?",
+                    f"SELECT {cols} FROM audit_reports WHERE user_id IS NULL ORDER BY id DESC LIMIT ?",
                     (int(limit),),
                 ).fetchall()
         return [_row_to_dict(r, include_full=False) for r in rows]

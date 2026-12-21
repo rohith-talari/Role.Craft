@@ -93,7 +93,7 @@ class JobDescriptionService:
     @staticmethod
     def list_recent(limit=15):
         init_db()
-        with get_connection() as conn:
+        with get_connection(readonly=True) as conn:
             rows = conn.execute(
                 "SELECT id, title, company, created_at FROM job_descriptions ORDER BY id DESC LIMIT ?",
                 (int(limit),),

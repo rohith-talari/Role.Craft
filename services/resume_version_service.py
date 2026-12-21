@@ -98,15 +98,19 @@ class ResumeVersionService:
     @staticmethod
     def list_versions(limit=50, user_id=None):
         init_db()
-        with get_connection() as conn:
+        cols = (
+            "id, version_name, target_job_title, company, jd_id, template_key, "
+            "accent_key, optimization_mode, ats_report_json, created_at, updated_at"
+        )
+        with get_connection(readonly=True) as conn:
             if user_id:
                 rows = conn.execute(
-                    "SELECT * FROM resume_versions WHERE user_id = ? ORDER BY id DESC LIMIT ?",
+                    f"SELECT {cols} FROM resume_versions WHERE user_id = ? ORDER BY id DESC LIMIT ?",
                     (int(user_id), int(limit)),
                 ).fetchall()
             else:
                 rows = conn.execute(
-                    "SELECT * FROM resume_versions WHERE user_id IS NULL ORDER BY id DESC LIMIT ?",
+                    f"SELECT {cols} FROM resume_versions WHERE user_id IS NULL ORDER BY id DESC LIMIT ?",
                     (int(limit),),
                 ).fetchall()
         return [_row_to_dict(r, include_body=False) for r in rows]

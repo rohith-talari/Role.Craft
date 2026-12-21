@@ -2,7 +2,7 @@ import json
 import os
 import re
 from datetime import timedelta
-from flask import Flask, jsonify, make_response, redirect, render_template, request, session
+from flask import Flask, g, jsonify, make_response, redirect, render_template, request, session
 
 from db import get_storage_status, init_db
 from skills_extractor import analyze_resume, parse_skills_list
@@ -48,11 +48,16 @@ app.secret_key = os.environ.get("SECRET_KEY", "rolecraft-dev-secret-change-in-pr
 app.permanent_session_lifetime = timedelta(days=30)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 600
 
 
 def _current_user():
+    if hasattr(g, "_cached_user"):
+        return g._cached_user
     uid = session.get("user_id")
-    return AuthService.get_by_id(uid) if uid else None
+    user = AuthService.get_by_id(uid) if uid else None
+    g._cached_user = user
+    return user
 
 
 def _current_user_id():
@@ -920,6 +925,7 @@ def api_auth_register():
         return jsonify({"error": str(exc)}), 400
     session.permanent = True
     session["user_id"] = user["id"]
+    g._cached_user = user
     return jsonify({"user": user}), 201
 
 
@@ -932,12 +938,14 @@ def api_auth_login():
         return jsonify({"error": str(exc)}), 401
     session.permanent = True
     session["user_id"] = user["id"]
+    g._cached_user = user
     return jsonify({"user": user})
 
 
 @app.route("/api/auth/logout", methods=["POST"])
 def api_auth_logout():
     session.clear()
+    g._cached_user = None
     return jsonify({"logged_out": True})
 
 

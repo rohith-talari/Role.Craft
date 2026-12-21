@@ -3,6 +3,7 @@ import os
 import re
 import sqlite3
 import ssl
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -152,6 +153,34 @@ _RETURNING_RE = re.compile(r"\bRETURNING\b", re.IGNORECASE)
 _DO_NOTHING_RE = re.compile(r"\bDO\s+NOTHING\b", re.IGNORECASE)
 
 _INIT_DONE_KEYS = set()
+_PG_THREAD_LOCAL = threading.local()
+_REQUIRED_TABLES = (
+    "master_profile",
+    "job_descriptions",
+    "resume_versions",
+    "audit_reports",
+    "users",
+    "subscription_plans",
+    "user_subscriptions",
+    "payment_transactions",
+    "payment_webhook_events",
+    "usage_records",
+    "applications",
+    "interview_sessions",
+    "admin_audit_logs",
+    "user_profiles",
+)
+
+
+def _close_cached_pg_conn():
+    cached = getattr(_PG_THREAD_LOCAL, "pg_conn", None)
+    if cached is not None:
+        try:
+            cached.close()
+        except Exception:
+            pass
+    _PG_THREAD_LOCAL.pg_conn = None
+    _PG_THREAD_LOCAL.pg_url = None
 
 
 def get_database_url():
@@ -263,12 +292,34 @@ class _PgCursor:
 
 
 class _PgConnection:
-    """PostgreSQL connection wrapper matching sqlite3 context-manager usage in services."""
+    """Reusable thread-local PostgreSQL connection matching sqlite3 context-manager usage."""
 
-    def __init__(self, raw_conn):
+    def __init__(self, raw_conn, pooled=False, url="", readonly=False):
         self._raw = raw_conn
+        self._pooled = pooled
+        self._url = url
+        self._readonly = readonly
+        self._broken = False
+        if self._readonly:
+            try:
+                self._raw.autocommit = True
+            except Exception:
+                pass
 
-    def execute(self, sql, params=()):
+    def _reconnect(self):
+        if not self._url:
+            return
+        try:
+            self._raw.close()
+        except Exception:
+            pass
+        fresh = _open_raw_postgres(self._url)
+        self._raw = fresh
+        _PG_THREAD_LOCAL.pg_conn = fresh
+        _PG_THREAD_LOCAL.pg_url = self._url
+        self._broken = False
+
+    def _run_once(self, sql, params):
         stripped = sql.strip().rstrip(";")
         use_returning = False
         match = _INSERT_TABLE_RE.match(stripped)
@@ -294,26 +345,70 @@ class _PgConnection:
             return _PgCursor(raw_cur, lastrowid=last_id)
         return _PgCursor(raw_cur)
 
+    def execute(self, sql, params=()):
+        try:
+            return self._run_once(sql, params)
+        except Exception as exc:
+            # Transparently reconnect once if an idle/pooled Neon socket dropped
+            msg = str(exc).lower()
+            is_conn_err = (
+                exc.__class__.__name__ in ("InterfaceError", "BrokenPipeError", "ConnectionResetError", "OperationalError")
+                or any(tok in msg for tok in ("closed", "reset", "eof", "broken pipe", "network", "connection", "terminated"))
+            )
+            if self._pooled and is_conn_err:
+                self._reconnect()
+                return self._run_once(sql, params)
+            self._broken = True
+            raise
+
     def commit(self):
         self._raw.commit()
 
     def rollback(self):
-        self._raw.rollback()
+        try:
+            self._raw.rollback()
+        except Exception:
+            self._broken = True
 
     def close(self):
-        self._raw.close()
+        if self._pooled and not self._broken:
+            return
+        try:
+            self._raw.close()
+        except Exception:
+            pass
+        if self._pooled:
+            _PG_THREAD_LOCAL.pg_conn = None
+            _PG_THREAD_LOCAL.pg_url = None
 
     def __enter__(self):
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         try:
-            if exc_type is None:
+            if self._readonly:
+                try:
+                    self._raw.autocommit = False
+                except Exception:
+                    self._broken = True
+            elif exc_type is None:
                 self._raw.commit()
             else:
-                self._raw.rollback()
+                try:
+                    self._raw.rollback()
+                except Exception:
+                    self._broken = True
+        except Exception:
+            self._broken = True
         finally:
-            self._raw.close()
+            if self._broken or not self._pooled:
+                try:
+                    self._raw.close()
+                except Exception:
+                    pass
+                if self._pooled:
+                    _PG_THREAD_LOCAL.pg_conn = None
+                    _PG_THREAD_LOCAL.pg_url = None
         return False
 
 
@@ -352,7 +447,7 @@ class _SqliteConnection:
         return False
 
 
-def _connect_postgres(url):
+def _open_raw_postgres(url):
     import pg8000.dbapi
 
     parsed = urlparse(url)
@@ -368,7 +463,7 @@ def _connect_postgres(url):
     if sslmode != "disable" and (sslmode in ("require", "verify-ca", "verify-full") or "neon.tech" in host or host not in ("localhost", "127.0.0.1")):
         ssl_context = ssl.create_default_context()
 
-    raw_conn = pg8000.dbapi.connect(
+    return pg8000.dbapi.connect(
         user=user,
         password=password,
         host=host,
@@ -377,7 +472,19 @@ def _connect_postgres(url):
         ssl_context=ssl_context,
         timeout=15,
     )
-    return _PgConnection(raw_conn)
+
+
+def _connect_postgres(url, readonly=False):
+    cached = getattr(_PG_THREAD_LOCAL, "pg_conn", None)
+    cached_url = getattr(_PG_THREAD_LOCAL, "pg_url", None)
+    if cached is not None and cached_url == url:
+        return _PgConnection(cached, pooled=True, url=url, readonly=readonly)
+    if cached is not None:
+        _close_cached_pg_conn()
+    raw_conn = _open_raw_postgres(url)
+    _PG_THREAD_LOCAL.pg_conn = raw_conn
+    _PG_THREAD_LOCAL.pg_url = url
+    return _PgConnection(raw_conn, pooled=True, url=url, readonly=readonly)
 
 
 def _ensure_sqlite_column(conn, table, column, col_def):
@@ -400,11 +507,11 @@ def _ensure_pg_column(conn, table, column, col_def):
         conn.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {col_def}")
 
 
-def get_connection():
+def get_connection(readonly=False):
     """Return a PostgreSQL connection when DATABASE_URL is set, otherwise SQLite."""
     pg_url = get_database_url()
     if pg_url:
-        return _connect_postgres(pg_url)
+        return _connect_postgres(pg_url, readonly=readonly)
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     raw = sqlite3.connect(str(DB_PATH), timeout=15)
     raw.row_factory = sqlite3.Row
@@ -856,6 +963,32 @@ def _init_sqlite_db(now):
         conn.commit()
 
 
+def _pg_schema_ready(conn):
+    """Fast 1-query check so warm/cold starts skip 30 DDL round-trips when schema is up to date."""
+    placeholders = ",".join("?" for _ in _REQUIRED_TABLES)
+    cnt = conn.execute(
+        f"""
+        SELECT COUNT(*) FROM information_schema.tables
+        WHERE table_schema = current_schema() AND table_name IN ({placeholders})
+        """,
+        _REQUIRED_TABLES,
+    ).fetchone()[0]
+    if cnt < len(_REQUIRED_TABLES):
+        return False
+    col_cnt = conn.execute(
+        """
+        SELECT COUNT(*) FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND (
+            (table_name = 'audit_reports' AND column_name = 'storage_object_key') OR
+            (table_name = 'user_subscriptions' AND column_name = 'razorpay_order_id') OR
+            (table_name = 'payment_transactions' AND column_name = 'admin_email_sent_at')
+          )
+        """
+    ).fetchone()[0]
+    return col_cnt == 3
+
+
 def init_db(force=False):
     """Create all tables and seed configurable SaaS plans idempotently."""
     pg_url = get_database_url()
@@ -865,6 +998,11 @@ def init_db(force=False):
             return
     now = datetime.now(timezone.utc).isoformat()
     if pg_url:
+        if not force:
+            with get_connection(readonly=True) as conn:
+                if _pg_schema_ready(conn):
+                    _INIT_DONE_KEYS.add(cache_key)
+                    return
         _init_postgres_db(now)
     else:
         _init_sqlite_db(now)

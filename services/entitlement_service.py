@@ -4,8 +4,33 @@ configurable pricing, server-side entitlement checks, and monthly usage metering
 """
 
 import json
+import time
 from datetime import datetime, timezone
-from db import get_connection, init_db
+from db import get_connection, get_database_url, init_db
+
+_PLAN_CACHE = {"key": None, "expires": 0.0, "plans": []}
+_PLAN_CACHE_TTL_SECONDS = 60.0
+
+
+def invalidate_plan_cache():
+    _PLAN_CACHE["key"] = None
+    _PLAN_CACHE["expires"] = 0.0
+    _PLAN_CACHE["plans"] = []
+
+
+def _load_all_plans_cached():
+    now_mono = time.monotonic()
+    db_key = get_database_url() or "sqlite"
+    if _PLAN_CACHE["key"] == db_key and _PLAN_CACHE["expires"] > now_mono and _PLAN_CACHE["plans"]:
+        return _PLAN_CACHE["plans"]
+    init_db()
+    with get_connection() as conn:
+        rows = conn.execute("SELECT * FROM subscription_plans ORDER BY monthly_price_inr ASC").fetchall()
+    plans = [_plan_row_to_dict(r) for r in rows]
+    _PLAN_CACHE["key"] = db_key
+    _PLAN_CACHE["expires"] = now_mono + _PLAN_CACHE_TTL_SECONDS
+    _PLAN_CACHE["plans"] = plans
+    return plans
 
 
 def _current_period_ym():
@@ -33,20 +58,18 @@ class EntitlementService:
 
     @staticmethod
     def list_plans(active_only=True):
-        init_db()
-        with get_connection() as conn:
-            if active_only:
-                rows = conn.execute("SELECT * FROM subscription_plans WHERE is_active = 1 ORDER BY monthly_price_inr ASC").fetchall()
-            else:
-                rows = conn.execute("SELECT * FROM subscription_plans ORDER BY monthly_price_inr ASC").fetchall()
-        return [_plan_row_to_dict(r) for r in rows]
+        plans = _load_all_plans_cached()
+        if active_only:
+            return [p for p in plans if p["is_active"]]
+        return list(plans)
 
     @staticmethod
     def get_plan(code):
-        init_db()
-        with get_connection() as conn:
-            row = conn.execute("SELECT * FROM subscription_plans WHERE code = ?", (str(code or "").strip().lower(),)).fetchone()
-        return _plan_row_to_dict(row)
+        target = str(code or "").strip().lower()
+        for p in _load_all_plans_cached():
+            if p["code"] == target:
+                return p
+        return None
 
     @staticmethod
     def update_plan(code, monthly_price_inr=None, yearly_price_inr=None, limits=None, features=None, admin_user_id=None):
@@ -80,6 +103,7 @@ class EntitlementService:
                 (admin_user_id, plan["code"], json.dumps({"monthly": new_monthly, "yearly": new_yearly}), now),
             )
             conn.commit()
+        invalidate_plan_cache()
         return EntitlementService.get_plan(plan["code"])
 
     @staticmethod
@@ -88,7 +112,7 @@ class EntitlementService:
         if not user_id:
             free_plan = EntitlementService.get_plan("free")
             return {"plan_code": "free", "status": "active", "billing_cycle": "monthly", "current_period_end": "", "plan": free_plan}
-        with get_connection() as conn:
+        with get_connection(readonly=True) as conn:
             row = conn.execute(
                 """
                 SELECT * FROM user_subscriptions
@@ -121,7 +145,7 @@ class EntitlementService:
         period = _current_period_ym()
         counts = {}
         if user_id:
-            with get_connection() as conn:
+            with get_connection(readonly=True) as conn:
                 rows = conn.execute(
                     "SELECT feature_key, count FROM usage_records WHERE user_id = ? AND period_ym = ?",
                     (int(user_id), period),

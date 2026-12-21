@@ -365,7 +365,7 @@ class PaymentService:
     @staticmethod
     def get_billing_history(user_id):
         init_db()
-        with get_connection() as conn:
+        with get_connection(readonly=True) as conn:
             rows = conn.execute(
                 """
                 SELECT plan_code, billing_cycle, amount_inr, currency, gateway,

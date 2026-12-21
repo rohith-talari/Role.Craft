@@ -219,7 +219,18 @@
           delBtn.type = 'button';
           delBtn.addEventListener('click', function () {
             fetch('/api/audit/reports/' + rep.id, { method: 'DELETE' })
-              .then(function () { refreshHistory(); });
+              .then(function (r) {
+                if (r.ok) {
+                  if (currentReport && currentReport.id === rep.id) {
+                    currentReport = null;
+                    document.getElementById('audit-results').hidden = true;
+                    document.getElementById('audit-compare-card').hidden = true;
+                    document.getElementById('audit-empty-state').hidden = false;
+                  }
+                  if (window.showToast) window.showToast('Audit report deleted.', 'info');
+                }
+                refreshHistory();
+              });
           });
           actions.append(viewBtn, delBtn);
           row.append(info, actions);
@@ -227,6 +238,26 @@
         });
       })
       .catch(function () {});
+  }
+
+  // Keep uploaded file and saved resume selector mutually exclusive
+  var fileEl = document.getElementById('resume_file');
+  var savedSelEl = document.getElementById('saved_resume_select');
+  if (fileEl && savedSelEl) {
+    fileEl.addEventListener('change', function () {
+      if (fileEl.files && fileEl.files.length > 0) savedSelEl.value = '';
+    });
+    savedSelEl.addEventListener('change', function () {
+      if (savedSelEl.value) fileEl.value = '';
+    });
+  }
+
+  function safeParseJsonResp(r) {
+    return r.text().then(function (txt) {
+      var parsed = {};
+      try { parsed = txt ? JSON.parse(txt) : {}; } catch (e) { parsed = { error: 'Server error (HTTP ' + r.status + '). Please try again.' }; }
+      return { ok: r.ok, status: r.status, body: parsed };
+    });
   }
 
   form.addEventListener('submit', function (e) {
@@ -266,10 +297,10 @@
     }
 
     reqPromise
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(safeParseJsonResp)
       .then(function (res) {
         if (!res.ok) {
-          if (window.showToast) window.showToast(res.body.error || 'Audit failed.', 'error');
+          if (res.status !== 402 && window.showToast) window.showToast(res.body.error || 'Audit failed.', 'error');
           return;
         }
         renderReport(res.body.report);
@@ -388,4 +419,20 @@
   });
 
   refreshHistory();
+
+  // Support deep-linking from Account page: /resume-audit?report=<id>
+  try {
+    var rpId = new URLSearchParams(window.location.search).get('report');
+    if (rpId && /^\d+$/.test(rpId)) {
+      fetch('/api/audit/reports/' + rpId)
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (res) {
+          if (res && res.report) {
+            renderReport(res.report);
+            if (window.showToast) window.showToast('Loaded audit report #' + rpId, 'info');
+          }
+        })
+        .catch(function () {});
+    }
+  } catch (e) {}
 })();

@@ -203,15 +203,17 @@ _REQUIRED_TABLES = (
 )
 
 
-def _close_cached_pg_conn():
-    cached = getattr(_PG_THREAD_LOCAL, "pg_conn", None)
-    if cached is not None:
-        try:
-            cached.close()
-        except Exception:
-            pass
-    _PG_THREAD_LOCAL.pg_conn = None
-    _PG_THREAD_LOCAL.pg_url = None
+def _close_cached_pg_conn(slot=None):
+    slots = (slot,) if slot else ("pg_rw_conn", "pg_ro_conn")
+    for name in slots:
+        cached = getattr(_PG_THREAD_LOCAL, name, None)
+        if cached is not None:
+            try:
+                cached.close()
+            except Exception:
+                pass
+        setattr(_PG_THREAD_LOCAL, name, None)
+        setattr(_PG_THREAD_LOCAL, f"{name}_url", None)
 
 
 def get_database_url():
@@ -302,24 +304,35 @@ class _PgRow:
 
 
 class _PgCursor:
-    """Thin cursor wrapper exposing sqlite3-compatible fetchone/fetchall/lastrowid/rowcount."""
+    """Eagerly-buffered cursor wrapper exposing sqlite3-compatible fetchone/fetchall/lastrowid/rowcount."""
 
     def __init__(self, raw_cursor, lastrowid=None):
-        self._raw = raw_cursor
         self._cols = [d[0] for d in (raw_cursor.description or [])]
         self.lastrowid = lastrowid
         self.rowcount = raw_cursor.rowcount
+        if self._cols and lastrowid is None:
+            self._rows = [_PgRow(self._cols, r) for r in raw_cursor.fetchall()]
+        else:
+            self._rows = []
+        self._pos = 0
+        try:
+            raw_cursor.close()
+        except Exception:
+            pass
 
     def fetchone(self):
-        if not self._cols:
+        if self._pos >= len(self._rows):
             return None
-        row = self._raw.fetchone()
-        return _PgRow(self._cols, row) if row is not None else None
+        row = self._rows[self._pos]
+        self._pos += 1
+        return row
 
     def fetchall(self):
-        if not self._cols:
+        if self._pos >= len(self._rows):
             return []
-        return [_PgRow(self._cols, r) for r in self._raw.fetchall()]
+        rest = self._rows[self._pos:]
+        self._pos = len(self._rows)
+        return rest
 
 
 class _PgConnection:
@@ -330,24 +343,26 @@ class _PgConnection:
         self._pooled = pooled
         self._url = url
         self._readonly = readonly
+        self._slot = "pg_ro_conn" if readonly else "pg_rw_conn"
         self._broken = False
-        if self._readonly:
-            try:
-                self._raw.autocommit = True
-            except Exception:
-                pass
 
-    def _reconnect(self):
-        if not self._url:
-            return
+    def _evict(self):
         try:
             self._raw.close()
         except Exception:
             pass
-        fresh = _open_raw_postgres(self._url)
+        if self._pooled:
+            setattr(_PG_THREAD_LOCAL, self._slot, None)
+            setattr(_PG_THREAD_LOCAL, f"{self._slot}_url", None)
+
+    def _reconnect(self):
+        if not self._url:
+            return
+        self._evict()
+        fresh = _open_raw_postgres(self._url, autocommit=self._readonly)
         self._raw = fresh
-        _PG_THREAD_LOCAL.pg_conn = fresh
-        _PG_THREAD_LOCAL.pg_url = self._url
+        setattr(_PG_THREAD_LOCAL, self._slot, fresh)
+        setattr(_PG_THREAD_LOCAL, f"{self._slot}_url", self._url)
         self._broken = False
 
     def _run_once(self, sql, params):
@@ -365,22 +380,28 @@ class _PgConnection:
 
         pg_sql = _translate_qmark_to_pyformat(stripped)
         raw_cur = self._raw.cursor()
-        if params:
-            raw_cur.execute(pg_sql, tuple(params))
-        else:
-            raw_cur.execute(stripped if "?" not in stripped else pg_sql)
+        try:
+            if params:
+                raw_cur.execute(pg_sql, tuple(params))
+            else:
+                raw_cur.execute(stripped if "?" not in stripped else pg_sql)
 
-        if use_returning:
-            row = raw_cur.fetchone()
-            last_id = row[0] if row is not None else None
-            return _PgCursor(raw_cur, lastrowid=last_id)
-        return _PgCursor(raw_cur)
+            if use_returning:
+                row = raw_cur.fetchone()
+                last_id = row[0] if row is not None else None
+                return _PgCursor(raw_cur, lastrowid=last_id)
+            return _PgCursor(raw_cur)
+        except Exception:
+            try:
+                raw_cur.close()
+            except Exception:
+                pass
+            raise
 
     def execute(self, sql, params=()):
         try:
             return self._run_once(sql, params)
         except Exception as exc:
-            # Transparently reconnect once if an idle/pooled Neon socket dropped
             msg = str(exc).lower()
             is_conn_err = (
                 exc.__class__.__name__ in ("InterfaceError", "BrokenPipeError", "ConnectionResetError", "OperationalError")
@@ -393,53 +414,39 @@ class _PgConnection:
             raise
 
     def commit(self):
-        self._raw.commit()
+        if not self._readonly:
+            self._raw.commit()
 
     def rollback(self):
-        try:
-            self._raw.rollback()
-        except Exception:
-            self._broken = True
+        if not self._readonly:
+            try:
+                self._raw.rollback()
+            except Exception:
+                self._broken = True
 
     def close(self):
         if self._pooled and not self._broken:
             return
-        try:
-            self._raw.close()
-        except Exception:
-            pass
-        if self._pooled:
-            _PG_THREAD_LOCAL.pg_conn = None
-            _PG_THREAD_LOCAL.pg_url = None
+        self._evict()
 
     def __enter__(self):
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         try:
-            if self._readonly:
-                try:
-                    self._raw.autocommit = False
-                except Exception:
-                    self._broken = True
-            elif exc_type is None:
+            if exc_type is not None:
+                if not self._readonly:
+                    try:
+                        self._raw.rollback()
+                    except Exception:
+                        self._broken = True
+            elif not self._readonly:
                 self._raw.commit()
-            else:
-                try:
-                    self._raw.rollback()
-                except Exception:
-                    self._broken = True
         except Exception:
             self._broken = True
         finally:
             if self._broken or not self._pooled:
-                try:
-                    self._raw.close()
-                except Exception:
-                    pass
-                if self._pooled:
-                    _PG_THREAD_LOCAL.pg_conn = None
-                    _PG_THREAD_LOCAL.pg_url = None
+                self._evict()
         return False
 
 
@@ -478,7 +485,7 @@ class _SqliteConnection:
         return False
 
 
-def _open_raw_postgres(url):
+def _open_raw_postgres(url, autocommit=False):
     import pg8000.dbapi
 
     parsed = urlparse(url)
@@ -494,7 +501,7 @@ def _open_raw_postgres(url):
     if sslmode != "disable" and (sslmode in ("require", "verify-ca", "verify-full") or "neon.tech" in host or host not in ("localhost", "127.0.0.1")):
         ssl_context = ssl.create_default_context()
 
-    return pg8000.dbapi.connect(
+    conn = pg8000.dbapi.connect(
         user=user,
         password=password,
         host=host,
@@ -503,18 +510,21 @@ def _open_raw_postgres(url):
         ssl_context=ssl_context,
         timeout=15,
     )
+    conn.autocommit = bool(autocommit)
+    return conn
 
 
 def _connect_postgres(url, readonly=False):
-    cached = getattr(_PG_THREAD_LOCAL, "pg_conn", None)
-    cached_url = getattr(_PG_THREAD_LOCAL, "pg_url", None)
+    slot = "pg_ro_conn" if readonly else "pg_rw_conn"
+    cached = getattr(_PG_THREAD_LOCAL, slot, None)
+    cached_url = getattr(_PG_THREAD_LOCAL, f"{slot}_url", None)
     if cached is not None and cached_url == url:
         return _PgConnection(cached, pooled=True, url=url, readonly=readonly)
     if cached is not None:
-        _close_cached_pg_conn()
-    raw_conn = _open_raw_postgres(url)
-    _PG_THREAD_LOCAL.pg_conn = raw_conn
-    _PG_THREAD_LOCAL.pg_url = url
+        _close_cached_pg_conn(slot)
+    raw_conn = _open_raw_postgres(url, autocommit=readonly)
+    setattr(_PG_THREAD_LOCAL, slot, raw_conn)
+    setattr(_PG_THREAD_LOCAL, f"{slot}_url", url)
     return _PgConnection(raw_conn, pooled=True, url=url, readonly=readonly)
 
 

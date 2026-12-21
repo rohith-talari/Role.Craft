@@ -327,7 +327,7 @@ class EntitlementService:
                 INSERT INTO usage_records (user_id, feature_key, period_ym, count, updated_at)
                 VALUES (?, ?, ?, 1, ?)
                 ON CONFLICT(user_id, feature_key, period_ym) DO UPDATE SET
-                    count = count + 1,
+                    count = usage_records.count + 1,
                     updated_at = excluded.updated_at
                 """,
                 (int(user_id), feature_key, period, now),

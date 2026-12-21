@@ -106,13 +106,13 @@
       <!-- AUDIT HISTORY -->
       <div class="card mb-md">
         <div class="card-header">
-          <div class="card-title">Resume Audit History ({{ audit_history|length }})</div>
+          <div class="card-title">Resume Audit History (<span id="acct-audit-count">{{ audit_history|length }}</span>)</div>
           <a href="{{ url_for('resume_audit_page') }}" class="btn btn-xs btn-blue">Run New Audit</a>
         </div>
         {% if audit_history %}
-        <div class="version-list">
+        <div class="version-list" id="acct-audit-list">
           {% for rep in audit_history %}
-          <div class="version-item">
+          <div class="version-item" id="acct-audit-{{ rep.id }}">
             <div>
               <strong>{{ rep.resume_label }}</strong>
               <div class="version-meta">
@@ -121,7 +121,10 @@
                 &bull; {{ rep.created_at[:10] }}
               </div>
             </div>
-            <a href="{{ url_for('resume_audit_page') }}" class="btn btn-xs">View Audit</a>
+            <div class="flex">
+              <a href="{{ url_for('resume_audit_page') }}?report={{ rep.id }}" class="btn btn-xs btn-blue">View Audit</a>
+              <button type="button" class="btn btn-xs btn-pink btn-del-acct-audit" data-audit-id="{{ rep.id }}">Delete</button>
+            </div>
           </div>
           {% endfor %}
         </div>
@@ -218,12 +221,50 @@
     document.querySelectorAll('.btn-del-acct-ver').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var vid = btn.getAttribute('data-ver-id');
+        btn.disabled = true;
         fetch('/api/versions/' + vid, { method: 'DELETE' }).then(function (r) {
           if (r.ok) {
             var row = document.getElementById('acct-ver-' + vid);
             if (row) row.remove();
             if (window.showToast) window.showToast('Deleted resume version.', 'info');
+          } else {
+            btn.disabled = false;
+            if (window.showToast) window.showToast('Could not delete resume version.', 'error');
           }
+        });
+      });
+    });
+    document.querySelectorAll('.btn-del-acct-audit').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var aid = btn.getAttribute('data-audit-id');
+        if (!window.confirm('Delete this saved audit report?')) return;
+        btn.disabled = true;
+        fetch('/api/audit/reports/' + aid, { method: 'DELETE' }).then(function (r) {
+          if (r.ok) {
+            var row = document.getElementById('acct-audit-' + aid);
+            if (row) row.remove();
+            var cntEl = document.getElementById('acct-audit-count');
+            if (cntEl) {
+              var left = document.querySelectorAll('#acct-audit-list .version-item').length;
+              cntEl.textContent = String(left);
+              if (left === 0) {
+                var list = document.getElementById('acct-audit-list');
+                if (list) {
+                  var p = document.createElement('p');
+                  p.className = 'hint';
+                  p.textContent = 'No saved audit reports yet on this account.';
+                  list.replaceWith(p);
+                }
+              }
+            }
+            if (window.showToast) window.showToast('Deleted audit report.', 'info');
+          } else {
+            btn.disabled = false;
+            if (window.showToast) window.showToast('Could not delete audit report.', 'error');
+          }
+        }).catch(function () {
+          btn.disabled = false;
+          if (window.showToast) window.showToast('Failed to delete audit report.', 'error');
         });
       });
     });

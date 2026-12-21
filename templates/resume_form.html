@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Rolecraft — Dynamic Resume Generator{% endblock %}
 
+{% block head %}
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+{% endblock %}
+
 {% block content %}
 <header class="hero">
   <div class="pattern-dots" aria-hidden="true"></div>
@@ -86,6 +90,10 @@
           <input type="hidden" name="education" id="education_fallback">
           <input type="hidden" name="projects" id="projects_fallback">
           <input type="hidden" name="skills" id="skills_hidden">
+          <input type="hidden" name="bold_headings" id="bold_headings_hidden" value="1">
+          <input type="hidden" name="bold_roles" id="bold_roles_hidden" value="1">
+          <input type="hidden" name="bold_body" id="bold_body_hidden" value="0">
+          <input type="hidden" name="uppercase_headings" id="uppercase_headings_hidden" value="1">
 
           <!-- 01: TEMPLATE & ACCENT -->
           <div class="card mb-md" id="template-section">
@@ -207,7 +215,7 @@
               </div>
             </fieldset>
 
-            <fieldset class="nb-fieldset">
+            <fieldset class="nb-fieldset mb-sm">
               <legend>Accent Palette (for Neubrutalist &amp; Modern Split)</legend>
               <div class="accent-picker">
                 {% for key, opt in accent_options.items() %}
@@ -219,6 +227,66 @@
                 {% endfor %}
               </div>
             </fieldset>
+
+            <!-- ATS-FRIENDLY FONTS & TYPOGRAPHY -->
+            <div class="typo-panel">
+              <div class="flex flex-between items-center mb-xs">
+                <span class="nb-label">Typography &amp; ATS-Friendly Fonts</span>
+                <button type="button" class="btn btn-xs" id="btn-reset-typo">Reset Fonts</button>
+              </div>
+              <div class="typo-grid">
+                <div class="field" style="margin-bottom:0;">
+                  <label class="hint" for="font_family">Font Family</label>
+                  <select class="nb-select" id="font_family" name="font_family">
+                    {% for key, fopt in font_options.items() %}
+                    <option value="{{ key }}" data-css="{{ fopt.css }}">{{ fopt.label }} ({{ fopt.badge }})</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label class="hint" for="font_size">Font Size</label>
+                  <select class="nb-select" id="font_size" name="font_size">
+                    <option value="9.5">Compact (9.5 pt)</option>
+                    <option value="10.5" selected>Standard (10.5 pt)</option>
+                    <option value="11.5">Comfortable (11.5 pt)</option>
+                    <option value="12.5">Large (12.5 pt)</option>
+                  </select>
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label class="hint" for="line_height">Line Spacing</label>
+                  <select class="nb-select" id="line_height" name="line_height">
+                    <option value="1.25">Tight (Fit 1 Page)</option>
+                    <option value="1.42" selected>Balanced</option>
+                    <option value="1.6">Relaxed</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="typo-toggles" role="group" aria-label="Text weight and heading style">
+                <label class="typo-toggle-chip">
+                  <input type="checkbox" id="bold_headings_cb" checked>
+                  <span><strong>B</strong> Bold Headings</span>
+                </label>
+                <label class="typo-toggle-chip">
+                  <input type="checkbox" id="bold_roles_cb" checked>
+                  <span><strong>B</strong> Bold Roles &amp; Titles</span>
+                </label>
+                <label class="typo-toggle-chip">
+                  <input type="checkbox" id="bold_body_cb">
+                  <span><strong>B</strong> Stronger Body Text</span>
+                </label>
+                <label class="typo-toggle-chip">
+                  <input type="checkbox" id="uppercase_headings_cb" checked>
+                  <span>AA Uppercase Headings</span>
+                </label>
+              </div>
+
+              <div class="typo-preview-box" id="typo-preview-box" aria-live="polite">
+                <div class="typo-preview-head" id="typo-preview-head">EXPERIENCE &mdash; SOFTWARE ENGINEER</div>
+                <div class="typo-preview-role" id="typo-preview-role">Backend Developer &bull; 2024 &ndash; Present</div>
+                <div class="typo-preview-body" id="typo-preview-body">Aa Bb Cc &bull; Built reliable REST APIs and cut query latency cleanly across production workloads.</div>
+              </div>
+            </div>
           </div>
 
           <!-- 02: PERSONAL DETAILS -->

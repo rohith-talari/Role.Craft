@@ -278,16 +278,37 @@
     });
   }
 
+  function getTypoCss(fontKey) {
+    var sel = document.getElementById('font_family');
+    if (!sel) return '';
+    var opt = sel.querySelector('option[value="' + (fontKey || 'default') + '"]');
+    return opt ? (opt.getAttribute('data-css') || '') : '';
+  }
+
   function collectState() {
     var templateEl = form.querySelector('input[name="template"]:checked');
     var accentEl = form.querySelector('input[name="accent"]:checked');
     var exp = readEntries(expList, ['role', 'company', 'location', 'dates', 'highlights']);
     var edu = readEntries(eduList, ['degree', 'school', 'dates', 'details']);
     var proj = readEntries(projList, ['name', 'tech', 'link', 'highlights']);
+    var ffEl = document.getElementById('font_family');
+    var fsEl = document.getElementById('font_size');
+    var lhEl = document.getElementById('line_height');
+    var bhCb = document.getElementById('bold_headings_cb');
+    var brCb = document.getElementById('bold_roles_cb');
+    var bbCb = document.getElementById('bold_body_cb');
+    var uhCb = document.getElementById('uppercase_headings_cb');
 
     return {
       template: templateEl ? templateEl.value : 'neubrutalist',
       accent: accentEl ? accentEl.value : 'yellow',
+      font_family: ffEl ? ffEl.value : 'default',
+      font_size: fsEl ? fsEl.value : '10.5',
+      line_height: lhEl ? lhEl.value : '1.42',
+      bold_headings: bhCb ? bhCb.checked : true,
+      bold_roles: brCb ? brCb.checked : true,
+      bold_body: bbCb ? bbCb.checked : false,
+      uppercase_headings: uhCb ? uhCb.checked : true,
       name: document.getElementById('name').value.trim(),
       title: document.getElementById('title').value.trim(),
       email: document.getElementById('email').value.trim(),
@@ -320,6 +341,14 @@
       .map(function (p) { return [p.name, p.tech, p.highlights].filter(Boolean).join(' - '); })
       .join('\n');
     skillsHidden.value = state.skills.join(', ');
+    var bhH = document.getElementById('bold_headings_hidden');
+    var brH = document.getElementById('bold_roles_hidden');
+    var bbH = document.getElementById('bold_body_hidden');
+    var uhH = document.getElementById('uppercase_headings_hidden');
+    if (bhH) bhH.value = state.bold_headings ? '1' : '0';
+    if (brH) brH.value = state.bold_roles ? '1' : '0';
+    if (bbH) bbH.value = state.bold_body ? '1' : '0';
+    if (uhH) uhH.value = state.uppercase_headings ? '1' : '0';
   }
 
   /* --- Render Instant Live A4 Preview (100% XSS-safe) --- */
@@ -340,11 +369,49 @@
     return item;
   }
 
+  function applyTypographyPreview(state) {
+    var fontCss = getTypoCss(state.font_family);
+    var ptSize = parseFloat(state.font_size) || 10.5;
+    var lh = parseFloat(state.line_height) || 1.42;
+    var headWeight = state.bold_headings ? '700' : '400';
+    var roleWeight = state.bold_roles ? '700' : '400';
+    var bodyWeight = state.bold_body ? '600' : '400';
+    var headTransform = state.uppercase_headings ? 'uppercase' : 'none';
+
+    if (fontCss) previewRoot.style.setProperty('--rp-font', fontCss);
+    else previewRoot.style.removeProperty('--rp-font');
+    previewRoot.style.setProperty('--rp-size', (ptSize * 1.08).toFixed(1) + 'px');
+    previewRoot.style.setProperty('--rp-lh', String(lh));
+    previewRoot.style.setProperty('--rp-head-weight', headWeight);
+    previewRoot.style.setProperty('--rp-role-weight', roleWeight);
+    previewRoot.style.setProperty('--rp-body-weight', bodyWeight);
+    previewRoot.style.setProperty('--rp-head-transform', headTransform);
+
+    var sampleBox = document.getElementById('typo-preview-box');
+    var sampleHead = document.getElementById('typo-preview-head');
+    var sampleRole = document.getElementById('typo-preview-role');
+    var sampleBody = document.getElementById('typo-preview-body');
+    if (sampleBox) {
+      sampleBox.style.fontFamily = fontCss || 'inherit';
+      sampleBox.style.lineHeight = String(lh);
+    }
+    if (sampleHead) {
+      sampleHead.style.fontWeight = headWeight;
+      sampleHead.style.textTransform = headTransform;
+    }
+    if (sampleRole) sampleRole.style.fontWeight = roleWeight;
+    if (sampleBody) {
+      sampleBody.style.fontWeight = bodyWeight;
+      sampleBody.style.fontSize = (ptSize * 0.92).toFixed(1) + 'px';
+    }
+  }
+
   function renderPreview(state) {
     var hex = ACCENT_HEX[state.accent] || ACCENT_HEX.yellow;
     document.documentElement.style.setProperty('--accent', hex);
     previewRoot.style.setProperty('--accent', hex);
-    previewRoot.className = 'resume-paper rp-' + state.template;
+    previewRoot.className = 'resume-paper rp-' + state.template + ' has-custom-typo';
+    applyTypographyPreview(state);
     previewRoot.replaceChildren();
 
     var contactParts = [state.email, state.phone, state.location, state.linkedin, state.portfolio].filter(Boolean);
@@ -675,6 +742,21 @@
       if (input && typeof data[id] === 'string') input.value = data[id];
     });
 
+    var ffEl = document.getElementById('font_family');
+    var fsEl = document.getElementById('font_size');
+    var lhEl = document.getElementById('line_height');
+    var bhCb = document.getElementById('bold_headings_cb');
+    var brCb = document.getElementById('bold_roles_cb');
+    var bbCb = document.getElementById('bold_body_cb');
+    var uhCb = document.getElementById('uppercase_headings_cb');
+    if (ffEl) ffEl.value = data.font_family || 'default';
+    if (fsEl) fsEl.value = String(data.font_size || '10.5');
+    if (lhEl) lhEl.value = String(data.line_height || '1.42');
+    if (bhCb) bhCb.checked = (data.bold_headings === undefined) ? true : Boolean(data.bold_headings);
+    if (brCb) brCb.checked = (data.bold_roles === undefined) ? true : Boolean(data.bold_roles);
+    if (bbCb) bbCb.checked = Boolean(data.bold_body);
+    if (uhCb) uhCb.checked = (data.uppercase_headings === undefined) ? true : Boolean(data.uppercase_headings);
+
     skills = Array.isArray(data.skills) ? data.skills.slice() : [];
     syncSkillsField();
 
@@ -708,6 +790,28 @@
     updateFrame = window.requestAnimationFrame(function () {
       updateFrame = null;
       updateAll();
+    });
+  }
+
+  var resetTypoBtn = document.getElementById('btn-reset-typo');
+  if (resetTypoBtn) {
+    resetTypoBtn.addEventListener('click', function () {
+      var ffEl = document.getElementById('font_family');
+      var fsEl = document.getElementById('font_size');
+      var lhEl = document.getElementById('line_height');
+      var bhCb = document.getElementById('bold_headings_cb');
+      var brCb = document.getElementById('bold_roles_cb');
+      var bbCb = document.getElementById('bold_body_cb');
+      var uhCb = document.getElementById('uppercase_headings_cb');
+      if (ffEl) ffEl.value = 'default';
+      if (fsEl) fsEl.value = '10.5';
+      if (lhEl) lhEl.value = '1.42';
+      if (bhCb) bhCb.checked = true;
+      if (brCb) brCb.checked = true;
+      if (bbCb) bbCb.checked = false;
+      if (uhCb) uhCb.checked = true;
+      updateAll();
+      if (window.showToast) window.showToast('Typography reset to template defaults.', 'info');
     });
   }
 

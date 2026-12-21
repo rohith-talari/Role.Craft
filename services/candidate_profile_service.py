@@ -84,6 +84,13 @@ class CandidateProfileService:
         return {
             "template": str(payload.get("template") or "neubrutalist").strip(),
             "accent": str(payload.get("accent") or "yellow").strip(),
+            "font_family": str(payload.get("font_family") or "default").strip().lower(),
+            "font_size": str(payload.get("font_size") or "10.5").strip(),
+            "line_height": str(payload.get("line_height") or "1.42").strip(),
+            "bold_headings": str(payload.get("bold_headings", "1")).strip().lower() not in ("0", "false", "no", "off"),
+            "bold_roles": str(payload.get("bold_roles", "1")).strip().lower() not in ("0", "false", "no", "off"),
+            "bold_body": str(payload.get("bold_body", "0")).strip().lower() in ("1", "true", "yes", "on"),
+            "uppercase_headings": str(payload.get("uppercase_headings", "1")).strip().lower() not in ("0", "false", "no", "off"),
             "name": str(payload.get("name") or "").strip(),
             "title": str(payload.get("title") or "").strip(),
             "email": str(payload.get("email") or "").strip(),

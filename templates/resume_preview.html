@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Preview — {{ name or 'Resume' }} | Rolecraft{% endblock %}
 
+{% block head %}
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;600;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+{% endblock %}
+
 {% block content %}
 <div class="bg-yellow" style="border-bottom: var(--border-thick); padding: 1.5rem 0;">
   <div class="container container-wide flex flex-wrap flex-between items-center">
@@ -50,7 +54,7 @@
       <!-- FULL RESUME SHEET -->
       <div>
         <div class="preview-frame" style="max-height:none;">
-          <div class="resume-paper rp-{{ template_key }}" style="--accent: {{ accent_hex }};">
+          <div class="resume-paper rp-{{ template_key }} has-custom-typo" style="--accent: {{ accent_hex }}; {% if typography and typography.font_css %}--rp-font: {{ typography.font_css }};{% endif %} --rp-size: {{ (typography.font_size if typography else 10.5) * 1.12 }}px; --rp-lh: {{ typography.line_height if typography else 1.42 }}; --rp-head-weight: {{ 700 if (not typography or typography.bold_headings) else 400 }}; --rp-role-weight: {{ 700 if (not typography or typography.bold_roles) else 400 }}; --rp-body-weight: {{ 600 if (typography and typography.bold_body) else 400 }}; --rp-head-transform: {{ 'uppercase' if (not typography or typography.uppercase_headings) else 'none' }};">
             {% if template_key == 'modern' %}
               <div class="rp-side">
                 <div class="rp-name">{{ name or 'Your Name' }}</div>

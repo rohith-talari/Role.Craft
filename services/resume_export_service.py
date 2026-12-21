@@ -42,16 +42,17 @@ def _split_bullets(text):
     return out
 
 
-def _w_p(text, bold=False, italic=False, size_half_pt=20, color="111111", space_after=60, space_before=0, align=None, border_bottom=False):
+def _w_p(text, bold=False, italic=False, size_half_pt=20, color="111111", space_after=60, space_before=0, align=None, border_bottom=False, font_name="Calibri", line_twips=260):
     """Build a single WordprocessingML paragraph element."""
-    p_pr = [f'<w:spacing w:before="{space_before}" w:after="{space_after}" w:line="260" w:lineRule="auto"/>']
+    p_pr = [f'<w:spacing w:before="{space_before}" w:after="{space_after}" w:line="{int(line_twips)}" w:lineRule="auto"/>']
     if align:
         p_pr.append(f'<w:jc w:val="{align}"/>')
     if border_bottom:
         p_pr.append('<w:pBdr><w:bottom w:val="single" w:sz="8" w:space="2" w:color="111111"/></w:pBdr>')
 
+    esc_font = xml_escape(font_name or "Calibri")
     r_pr = [
-        '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>',
+        f'<w:rFonts w:ascii="{esc_font}" w:hAnsi="{esc_font}" w:cs="{esc_font}"/>',
         f'<w:sz w:val="{size_half_pt}"/><w:szCs w:val="{size_half_pt}"/>',
         f'<w:color w:val="{color}"/>',
     ]
@@ -69,46 +70,77 @@ def _w_p(text, bold=False, italic=False, size_half_pt=20, color="111111", space_
     )
 
 
-def _w_heading(label):
-    return _w_p(label.upper(), bold=True, size_half_pt=21, color="000000", space_before=160, space_after=60, border_bottom=True)
+def _w_heading(label, typo=None):
+    t = typo or {}
+    text = label.upper() if t.get("uppercase_headings", True) else label
+    size = max(18, int(round(float(t.get("font_size", 10.5)) * 2)) + 1)
+    return _w_p(
+        text,
+        bold=bool(t.get("bold_headings", True)),
+        size_half_pt=size,
+        color="000000",
+        space_before=160,
+        space_after=60,
+        border_bottom=True,
+        font_name=t.get("docx_font", "Calibri"),
+        line_twips=int(round(float(t.get("line_height", 1.42)) * 185)),
+    )
 
 
-def _w_bullet(text):
-    return _w_p(f"•  {text}", size_half_pt=19, color="222222", space_after=40)
+def _w_bullet(text, typo=None):
+    t = typo or {}
+    size = max(16, int(round(float(t.get("font_size", 10.5)) * 2)) - 1)
+    return _w_p(
+        f"•  {text}",
+        bold=bool(t.get("bold_body", False)),
+        size_half_pt=size,
+        color="222222",
+        space_after=40,
+        font_name=t.get("docx_font", "Calibri"),
+        line_twips=int(round(float(t.get("line_height", 1.42)) * 185)),
+    )
 
 
 def _build_pure_ooxml_docx(ctx):
     """Generate a valid, standards-compliant single-column ATS-friendly .docx in memory."""
+    typo = ctx.get("typography") or {}
+    font_name = typo.get("docx_font", "Calibri")
+    base_hp = max(16, int(round(float(typo.get("font_size", 10.5)) * 2)))
+    line_tw = int(round(float(typo.get("line_height", 1.42)) * 185))
+    b_head = bool(typo.get("bold_headings", True))
+    b_role = bool(typo.get("bold_roles", True))
+    b_body = bool(typo.get("bold_body", False))
+
     body_parts = []
 
     name = ctx.get("name") or "Candidate Name"
-    body_parts.append(_w_p(name, bold=True, size_half_pt=36, color="000000", space_after=30, align="center"))
+    body_parts.append(_w_p(name, bold=b_head, size_half_pt=base_hp + 14, color="000000", space_after=30, align="center", font_name=font_name, line_twips=line_tw))
     if ctx.get("title"):
-        body_parts.append(_w_p(ctx["title"], bold=True, size_half_pt=22, color="333333", space_after=40, align="center"))
+        body_parts.append(_w_p(ctx["title"], bold=b_role, size_half_pt=base_hp + 2, color="333333", space_after=40, align="center", font_name=font_name, line_twips=line_tw))
 
     contact_parts = [p for p in [ctx.get("email"), ctx.get("phone"), ctx.get("location"), ctx.get("linkedin"), ctx.get("portfolio")] if p]
     if contact_parts:
-        body_parts.append(_w_p("  |  ".join(contact_parts), size_half_pt=18, color="444444", space_after=100, align="center", border_bottom=True))
+        body_parts.append(_w_p("  |  ".join(contact_parts), size_half_pt=max(15, base_hp - 2), color="444444", space_after=100, align="center", border_bottom=True, font_name=font_name, line_twips=line_tw))
 
     if ctx.get("summary"):
-        body_parts.append(_w_heading("Professional Summary"))
-        body_parts.append(_w_p(ctx["summary"], size_half_pt=19, color="111111", space_after=80))
+        body_parts.append(_w_heading("Professional Summary", typo))
+        body_parts.append(_w_p(ctx["summary"], bold=b_body, size_half_pt=max(16, base_hp - 1), color="111111", space_after=80, font_name=font_name, line_twips=line_tw))
 
     if ctx.get("experience_items"):
-        body_parts.append(_w_heading("Experience"))
+        body_parts.append(_w_heading("Experience", typo))
         for exp in ctx["experience_items"]:
             head = " — ".join([x for x in [exp.get("role") or exp.get("company"), exp.get("dates")] if x])
             if head:
-                body_parts.append(_w_p(head, bold=True, size_half_pt=20, color="000000", space_before=60, space_after=15))
+                body_parts.append(_w_p(head, bold=b_role, size_half_pt=base_hp, color="000000", space_before=60, space_after=15, font_name=font_name, line_twips=line_tw))
             sub = " • ".join([x for x in [exp.get("company"), exp.get("location")] if x])
             if sub:
-                body_parts.append(_w_p(sub, italic=True, size_half_pt=18, color="333333", space_after=25))
+                body_parts.append(_w_p(sub, italic=True, size_half_pt=max(15, base_hp - 2), color="333333", space_after=25, font_name=font_name, line_twips=line_tw))
             bullets = exp.get("bullets") or _split_bullets(exp.get("highlights", ""))
             for b in bullets:
-                body_parts.append(_w_bullet(b))
+                body_parts.append(_w_bullet(b, typo))
 
     if ctx.get("project_items"):
-        body_parts.append(_w_heading("Projects"))
+        body_parts.append(_w_heading("Projects", typo))
         for proj in ctx["project_items"]:
             head = proj.get("name", "")
             if proj.get("tech"):
@@ -116,34 +148,34 @@ def _build_pure_ooxml_docx(ctx):
             if proj.get("link"):
                 head += f"  |  {proj['link']}"
             if head.strip():
-                body_parts.append(_w_p(head, bold=True, size_half_pt=20, color="000000", space_before=55, space_after=20))
+                body_parts.append(_w_p(head, bold=b_role, size_half_pt=base_hp, color="000000", space_before=55, space_after=20, font_name=font_name, line_twips=line_tw))
             bullets = proj.get("bullets") or _split_bullets(proj.get("highlights", ""))
             for b in bullets:
-                body_parts.append(_w_bullet(b))
+                body_parts.append(_w_bullet(b, typo))
 
     if ctx.get("education_items"):
-        body_parts.append(_w_heading("Education"))
+        body_parts.append(_w_heading("Education", typo))
         for edu in ctx["education_items"]:
             head = " — ".join([x for x in [edu.get("degree"), edu.get("dates")] if x])
             if head:
-                body_parts.append(_w_p(head, bold=True, size_half_pt=20, color="000000", space_before=50, space_after=15))
+                body_parts.append(_w_p(head, bold=b_role, size_half_pt=base_hp, color="000000", space_before=50, space_after=15, font_name=font_name, line_twips=line_tw))
             if edu.get("school"):
-                body_parts.append(_w_p(edu["school"], italic=True, size_half_pt=18, color="333333", space_after=15))
+                body_parts.append(_w_p(edu["school"], italic=True, size_half_pt=max(15, base_hp - 2), color="333333", space_after=15, font_name=font_name, line_twips=line_tw))
             if edu.get("details"):
-                body_parts.append(_w_p(edu["details"], size_half_pt=18, color="222222", space_after=35))
+                body_parts.append(_w_p(edu["details"], bold=b_body, size_half_pt=max(15, base_hp - 2), color="222222", space_after=35, font_name=font_name, line_twips=line_tw))
 
     if ctx.get("skills_list"):
-        body_parts.append(_w_heading("Core Skills"))
-        body_parts.append(_w_p(" • ".join(ctx["skills_list"]), size_half_pt=19, color="111111", space_after=60))
+        body_parts.append(_w_heading("Core Skills", typo))
+        body_parts.append(_w_p(" • ".join(ctx["skills_list"]), bold=b_body, size_half_pt=max(16, base_hp - 1), color="111111", space_after=60, font_name=font_name, line_twips=line_tw))
 
     if ctx.get("certifications"):
-        body_parts.append(_w_heading("Certifications"))
+        body_parts.append(_w_heading("Certifications", typo))
         for c in ctx["certifications"]:
-            body_parts.append(_w_bullet(c))
+            body_parts.append(_w_bullet(c, typo))
 
     if ctx.get("languages"):
-        body_parts.append(_w_heading("Languages"))
-        body_parts.append(_w_p(", ".join(ctx["languages"]), size_half_pt=19, color="111111", space_after=40))
+        body_parts.append(_w_heading("Languages", typo))
+        body_parts.append(_w_p(", ".join(ctx["languages"]), bold=b_body, size_half_pt=max(16, base_hp - 1), color="111111", space_after=40, font_name=font_name, line_twips=line_tw))
 
     # A4 page geometry (11906 x 16838 twips, 0.55in margins = 792 twips)
     sect_pr = (
@@ -218,6 +250,17 @@ class ResumeExportService:
             from docx.shared import Pt, Inches
 
             doc = Document()
+            typo = ctx.get("typography") or {}
+            docx_font = typo.get("docx_font", "Calibri")
+            base_pt = float(typo.get("font_size", 10.5))
+            b_head = bool(typo.get("bold_headings", True))
+            b_role = bool(typo.get("bold_roles", True))
+            b_body = bool(typo.get("bold_body", False))
+            normal_style = doc.styles["Normal"]
+            normal_style.font.name = docx_font
+            normal_style.font.size = Pt(base_pt)
+            normal_style.font.bold = b_body
+
             for section in doc.sections:
                 section.top_margin = Inches(0.55)
                 section.bottom_margin = Inches(0.55)
@@ -227,15 +270,17 @@ class ResumeExportService:
             title_p = doc.add_paragraph()
             title_p.alignment = 1
             r = title_p.add_run(ctx.get("name") or "Candidate Name")
-            r.bold = True
-            r.font.size = Pt(18)
+            r.bold = b_head
+            r.font.name = docx_font
+            r.font.size = Pt(base_pt + 7)
 
             if ctx.get("title"):
                 sub_p = doc.add_paragraph()
                 sub_p.alignment = 1
                 sr = sub_p.add_run(ctx["title"])
-                sr.bold = True
-                sr.font.size = Pt(11)
+                sr.bold = b_role
+                sr.font.name = docx_font
+                sr.font.size = Pt(base_pt + 1)
 
             contact = "  |  ".join(
                 p for p in [ctx.get("email"), ctx.get("phone"), ctx.get("location"), ctx.get("linkedin"), ctx.get("portfolio")] if p

@@ -3108,3 +3108,107 @@ summary,
   border-color: var(--pink) !important;
 }
 
+/* --- ATS Font & Typography Studio Controls --- */
+.typo-panel {
+  margin-top: 1.15rem;
+  padding-top: 1.05rem;
+  border-top: 1.5px solid rgba(128, 128, 150, 0.25);
+}
+.typo-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.7rem;
+  margin-bottom: 0.75rem;
+}
+@media (max-width: 640px) {
+  .typo-grid { grid-template-columns: 1fr; }
+}
+.typo-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.75rem;
+}
+.typo-toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.68rem;
+  font-size: 0.8rem;
+  background: var(--studio-card-sub);
+  border: var(--studio-border);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.typo-toggle-chip:has(input:checked) {
+  background: var(--yellow-light);
+  border-color: var(--yellow);
+}
+.typo-toggle-chip input[type="checkbox"] {
+  accent-color: #000;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+.typo-preview-box {
+  background: #FFFFFF;
+  color: #111111;
+  border: 1.5px solid rgba(17, 17, 24, 0.25);
+  padding: 0.7rem 0.9rem;
+  line-height: 1.42;
+}
+.typo-preview-head {
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid #cbd5e1;
+  padding-bottom: 2px;
+  margin-bottom: 4px;
+}
+.typo-preview-role {
+  font-size: 0.84rem;
+  margin-bottom: 2px;
+}
+.typo-preview-body {
+  font-size: 0.8rem;
+  color: #333;
+}
+
+/* Custom typography overrides applied to Live A4 Preview & Full Preview Sheet */
+.resume-paper.has-custom-typo {
+  font-family: var(--rp-font, inherit);
+  font-size: var(--rp-size, 11.5px);
+  line-height: var(--rp-lh, 1.42);
+  font-weight: var(--rp-body-weight, 400);
+}
+.resume-paper.has-custom-typo .rp-name,
+.resume-paper.has-custom-typo .rp-role,
+.resume-paper.has-custom-typo .rp-contact,
+.resume-paper.has-custom-typo .rp-sec-title,
+.resume-paper.has-custom-typo .rp-side-title,
+.resume-paper.has-custom-typo .rp-item-head,
+.resume-paper.has-custom-typo .rp-item-sub,
+.resume-paper.has-custom-typo .rp-bullets,
+.resume-paper.has-custom-typo .rp-skill {
+  font-family: var(--rp-font, inherit);
+}
+.resume-paper.has-custom-typo .rp-name,
+.resume-paper.has-custom-typo .rp-sec-title,
+.resume-paper.has-custom-typo .rp-side-title {
+  font-weight: var(--rp-head-weight, 700);
+}
+.resume-paper.has-custom-typo .rp-sec-title,
+.resume-paper.has-custom-typo .rp-side-title {
+  text-transform: var(--rp-head-transform, uppercase);
+}
+.resume-paper.has-custom-typo .rp-item-head,
+.resume-paper.has-custom-typo .rp-role {
+  font-weight: var(--rp-role-weight, 700);
+}
+.resume-paper.has-custom-typo .rp-bullets,
+.resume-paper.has-custom-typo .rp-bullets li,
+.resume-paper.has-custom-typo .rp-section > div:not(.rp-sec-title):not(.rp-item) {
+  font-weight: var(--rp-body-weight, 400);
+  line-height: var(--rp-lh, 1.42);
+}
+

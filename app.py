@@ -92,6 +92,78 @@ TEMPLATE_OPTIONS = {
     "modern": "pdf/modern.html",
 }
 
+FONT_OPTIONS = {
+    "default": {"label": "Template Default", "badge": "Auto", "css": "", "docx": "Calibri"},
+    "times": {"label": "Times New Roman", "badge": "Classic Serif • ATS", "css": "'Times New Roman', Times, Georgia, serif", "docx": "Times New Roman"},
+    "arial": {"label": "Arial", "badge": "Classic Sans • ATS", "css": "Arial, Helvetica, sans-serif", "docx": "Arial"},
+    "calibri": {"label": "Calibri", "badge": "Corporate Sans • ATS", "css": "Calibri, Carlito, Arial, sans-serif", "docx": "Calibri"},
+    "georgia": {"label": "Georgia", "badge": "Modern Serif • ATS", "css": "Georgia, 'Times New Roman', serif", "docx": "Georgia"},
+    "garamond": {"label": "Garamond", "badge": "Refined Serif • ATS", "css": "'EB Garamond', Garamond, Georgia, serif", "docx": "Garamond"},
+    "helvetica": {"label": "Helvetica", "badge": "Swiss Sans • ATS", "css": "'Helvetica Neue', Helvetica, Arial, sans-serif", "docx": "Helvetica"},
+    "verdana": {"label": "Verdana", "badge": "Wide Sans • ATS", "css": "Verdana, Geneva, Arial, sans-serif", "docx": "Verdana"},
+    "inter": {"label": "Inter", "badge": "Clean Sans • ATS", "css": "'Inter', Arial, sans-serif", "docx": "Calibri"},
+    "lato": {"label": "Lato", "badge": "Modern Sans • ATS", "css": "'Lato', Arial, sans-serif", "docx": "Lato"},
+}
+
+
+def _to_bool(val, default=True):
+    if val is None or val == "":
+        return default
+    if isinstance(val, bool):
+        return val
+    return str(val).strip().lower() not in ("0", "false", "no", "off")
+
+
+def _resolve_typography(form_dict):
+    fk = str(form_dict.get("font_family") or "default").strip().lower()
+    if fk not in FONT_OPTIONS:
+        fk = "default"
+    try:
+        fs = float(form_dict.get("font_size") or 10.5)
+    except (TypeError, ValueError):
+        fs = 10.5
+    fs = max(8.5, min(14.0, round(fs * 2) / 2))
+    try:
+        lh = float(form_dict.get("line_height") or 1.42)
+    except (TypeError, ValueError):
+        lh = 1.42
+    lh = max(1.15, min(1.85, round(lh, 2)))
+    bold_headings = _to_bool(form_dict.get("bold_headings"), default=True)
+    bold_roles = _to_bool(form_dict.get("bold_roles"), default=True)
+    bold_body = _to_bool(form_dict.get("bold_body"), default=False)
+    uppercase_headings = _to_bool(form_dict.get("uppercase_headings"), default=True)
+    opt = FONT_OPTIONS[fk]
+    return {
+        "font_family": fk,
+        "font_label": opt["label"],
+        "font_css": opt["css"],
+        "docx_font": opt["docx"],
+        "font_size": fs,
+        "line_height": lh,
+        "bold_headings": bold_headings,
+        "bold_roles": bold_roles,
+        "bold_body": bold_body,
+        "uppercase_headings": uppercase_headings,
+    }
+
+
+def _build_pdf_typography_css(typo):
+    rules = []
+    font_css = typo.get("font_css")
+    if font_css:
+        rules.append(f"body, .page, .main, .side, .name, .role, .sec-title, .item-head, .item-sub, .bullets, p, div, span, li {{ font-family: {font_css} !important; }}")
+    fs = typo.get("font_size", 10.5)
+    lh = typo.get("line_height", 1.42)
+    rules.append(f"body {{ font-size: {fs}pt !important; line-height: {lh} !important; font-weight: {600 if typo.get('bold_body') else 400} !important; }}")
+    rules.append(f".bullets, .bullets li, .summary, p {{ font-size: {max(8.0, round(fs - 0.5, 1))}pt !important; line-height: {lh} !important; font-weight: {600 if typo.get('bold_body') else 400} !important; }}")
+    hw = 700 if typo.get("bold_headings") else 400
+    ht = "uppercase" if typo.get("uppercase_headings") else "none"
+    rules.append(f".name, .sec-title, .side-title, h1, h2 {{ font-weight: {hw} !important; }}")
+    rules.append(f".sec-title, .side-title, h2 {{ text-transform: {ht} !important; }}")
+    rw = 700 if typo.get("bold_roles") else 400
+    rules.append(f".item-head, .item-head span:first-child, .role {{ font-weight: {rw} !important; }}")
+    return "<style id=\"rc-typography-override\">\n" + "\n".join(rules) + "\n</style>"
+
 
 def _split_bullets(text):
     if not text:
@@ -204,6 +276,7 @@ def _build_resume_context(form_dict):
         "accent_key": accent_key,
         "accent_hex": accent["hex"],
         "accent_soft": accent["soft"],
+        "typography": _resolve_typography(form_dict),
         "analysis": analysis,
     }
 
@@ -230,12 +303,14 @@ def index():
         return render_template(
             "resume_preview.html",
             accent_options=ACCENT_OPTIONS,
+            font_options=FONT_OPTIONS,
             **ctx,
         )
 
     return render_template(
         "resume_form.html",
         accent_options=ACCENT_OPTIONS,
+        font_options=FONT_OPTIONS,
         ai_status=get_ai_status(),
     )
 
@@ -246,6 +321,11 @@ def generate_pdf():
     form_dict = request.form.to_dict()
     ctx = _build_resume_context(form_dict)
     rendered = render_template(TEMPLATE_OPTIONS[ctx["template_key"]], **ctx)
+    typo_css = _build_pdf_typography_css(ctx["typography"])
+    if "</head>" in rendered:
+        rendered = rendered.replace("</head>", typo_css + "\n</head>", 1)
+    else:
+        rendered = typo_css + "\n" + rendered
 
     try:
         pdf_bytes = ResumeExportService.render_pdf(rendered, template_key=ctx["template_key"])
@@ -254,6 +334,7 @@ def generate_pdf():
             render_template(
                 "resume_preview.html",
                 accent_options=ACCENT_OPTIONS,
+                font_options=FONT_OPTIONS,
                 pdf_error=f"PDF export unavailable ({exc}). Use 'Print / Save PDF' or 'Download DOCX' instead.",
                 **ctx,
             ),

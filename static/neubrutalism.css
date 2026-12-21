@@ -160,6 +160,12 @@ mark,
   border-bottom-color: var(--ink);
 }
 
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .nb-select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23f3f3f6' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+  }
+}
+
 :root[data-theme="dark"] .nb-select,
 :root:has(> head > meta[name="color-scheme"][content="dark"]) .nb-select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23f3f3f6' stroke-width='2' fill='none'/%3E%3C/svg%3E");
@@ -2589,7 +2595,7 @@ summary,
 .studio-wrap .nb-input,
 .studio-wrap .nb-textarea,
 .studio-wrap .nb-select {
-  background: var(--studio-input-bg);
+  background-color: var(--studio-input-bg);
   border: var(--studio-border);
   box-shadow: none;
   padding: 0.68rem 0.9rem;
@@ -2597,6 +2603,114 @@ summary,
   line-height: 1.45;
   min-height: 46px;
   transition: border-color 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.studio-wrap .nb-select {
+  background-repeat: no-repeat;
+  background-position: right 0.9rem center;
+  background-size: 12px 8px;
+  padding-right: 2.6rem;
+}
+
+/* Prefer explicit light-mode chevron on forced light theme */
+:root[data-theme="light"] .nb-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23000000' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+}
+
+/* Career Hub role preset chips & interview question cards */
+.role-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+.role-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.65rem;
+  font-family: var(--font-heading);
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: var(--studio-card-sub);
+  color: var(--text);
+  border: var(--studio-border);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.role-preset-btn:hover,
+.role-preset-btn.is-active {
+  background: var(--yellow);
+  color: var(--black);
+  border-color: var(--black);
+}
+.iv-q-card {
+  background: var(--studio-card-sub);
+  border: var(--studio-border);
+  border-left: 4px solid var(--blue);
+  padding: 1rem 1.1rem;
+  margin-bottom: 0.9rem;
+}
+.iv-q-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+.iv-q-tip {
+  margin-top: 0.55rem;
+  font-size: 0.8rem;
+  color: var(--studio-muted);
+}
+.iv-q-tip summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--text);
+}
+.iv-q-tip p {
+  margin-top: 0.35rem;
+  line-height: 1.45;
+  padding: 0.5rem 0.7rem;
+  background: var(--studio-input-bg);
+  border-left: 3px solid var(--yellow);
+}
+.career-hub-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.75rem 1rem;
+  background: var(--studio-card-bg);
+  border: var(--studio-border);
+  box-shadow: var(--studio-shadow);
+  position: sticky;
+  top: 4.15rem;
+  z-index: 35;
+}
+.career-hub-nav a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.68rem;
+  font-family: var(--font-heading);
+  font-size: 0.79rem;
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--studio-muted);
+  background: var(--studio-card-sub);
+  border: 1.5px solid transparent;
+  white-space: nowrap;
+}
+.career-hub-nav a:hover,
+.career-hub-nav a.is-active {
+  background: var(--yellow);
+  color: var(--black);
+  border-color: var(--black);
+}
+@media (max-width: 1024px) {
+  .career-hub-nav { position: static; }
+}
+@media (max-width: 640px) {
+  .career-hub-nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 }
 
 .studio-wrap .nb-input::placeholder,

@@ -15,8 +15,19 @@
 
 <section class="studio-wrap">
   <div class="container container-wide" style="display:flex; flex-direction:column; gap:1.25rem;">
+    <nav class="career-hub-nav" aria-label="Jump to Career Hub tool">
+      <a href="#hub-truth">01 Truth Check</a>
+      <a href="#hub-project">02 Project Enhancer</a>
+      <a href="#hub-recruiter">03 Recruiter Review</a>
+      <a href="#hub-linkedin">04 LinkedIn</a>
+      <a href="#hub-github">05 GitHub</a>
+      <a href="#hub-gap">06 Career Gap</a>
+      <a href="#hub-interview">07 Interview Prep</a>
+      <a href="#hub-tracker">08 Tracker</a>
+    </nav>
+
     <!-- MODULE 2: RESUME TRUTH ENGINE -->
-    <details class="nb-details" open>
+    <details class="nb-details" id="hub-truth">
       <summary>01 &mdash; Resume Truth Engine (Factual Verification)</summary>
       <div class="nb-details-body">
         <p class="hint mb-sm">Checks claims line-by-line against your saved Master Profile. Never fabricates skills, dates, or numbers.</p>
@@ -30,7 +41,7 @@
     </details>
 
     <!-- MODULE 3: AI PROJECT DESCRIPTION ENHANCER -->
-    <details class="nb-details">
+    <details class="nb-details" id="hub-project">
       <summary>02 &mdash; AI Project Description Enhancer</summary>
       <div class="nb-details-body">
         <div class="field-grid-2">
@@ -51,7 +62,7 @@
     </details>
 
     <!-- MODULE 4: RECRUITER PERSPECTIVE SIMULATOR -->
-    <details class="nb-details">
+    <details class="nb-details" id="hub-recruiter">
       <summary>03 &mdash; Recruiter Perspective Simulator (3 Lenses)</summary>
       <div class="nb-details-body">
         <p class="hint mb-sm">Evaluates your saved Master Profile from three independent perspectives: Recruiter, Technical Interviewer, and ATS Parser.</p>
@@ -61,7 +72,7 @@
     </details>
 
     <!-- MODULE 5: LINKEDIN OPTIMIZER -->
-    <details class="nb-details">
+    <details class="nb-details" id="hub-linkedin">
       <summary>04 &mdash; LinkedIn Profile Optimizer</summary>
       <div class="nb-details-body">
         <div class="skill-input-row mb-sm">
@@ -73,7 +84,7 @@
     </details>
 
     <!-- MODULE 6: GITHUB PROFILE ANALYZER -->
-    <details class="nb-details">
+    <details class="nb-details" id="hub-github">
       <summary>05 &mdash; GitHub Public Profile Analyzer</summary>
       <div class="nb-details-body">
         <div class="skill-input-row mb-sm">
@@ -85,7 +96,7 @@
     </details>
 
     <!-- MODULE 7: CAREER GAP ANALYZER -->
-    <details class="nb-details">
+    <details class="nb-details" id="hub-gap">
       <summary>06 &mdash; Career Gap Analyzer &amp; Learning Roadmap</summary>
       <div class="nb-details-body">
         <div class="field-grid-2">
@@ -98,11 +109,18 @@
     </details>
 
     <!-- MODULE 8: AI INTERVIEW SIMULATOR -->
-    <details class="nb-details">
-      <summary>07 &mdash; AI Interview Simulator</summary>
+    <details class="nb-details" id="hub-interview" open>
+      <summary>07 &mdash; AI Interview Simulator (12 Role Tracks + Prep Tips)</summary>
       <div class="nb-details-body">
+        <p class="hint mb-sm">Pick a role preset (or type your own), choose level, round type, and question count to generate tailored questions with interviewer prep tips and instant answer feedback.</p>
+        <div class="role-preset-row" aria-label="Role presets">
+          <span class="hint" style="font-weight:700; margin-right:0.25rem;">Quick roles:</span>
+          {% for rp in ['Software Engineer', 'Full Stack Developer', 'Backend Engineer', 'Frontend Developer', 'AI/ML Engineer', 'Data Analyst', 'Data Scientist', 'Python Developer', 'DevOps / Cloud Engineer', 'Mobile App Developer', 'QA / Automation Engineer', 'Cybersecurity Analyst'] %}
+          <button type="button" class="role-preset-btn{% if rp == 'Software Engineer' %} is-active{% endif %}" data-role-preset="{{ rp }}">{{ rp }}</button>
+          {% endfor %}
+        </div>
         <div class="field-grid-2">
-          <div class="field"><label class="nb-label" for="iv-role">Role</label><input class="nb-input" id="iv-role" value="Software Engineer"></div>
+          <div class="field"><label class="nb-label" for="iv-role">Role</label><input class="nb-input" id="iv-role" value="Software Engineer" placeholder="e.g. AI/ML Engineer, Backend Engineer"></div>
           <div class="field"><label class="nb-label" for="iv-company">Company (Optional)</label><input class="nb-input" id="iv-company" placeholder="Company Name"></div>
           <div class="field">
             <label class="nb-label" for="iv-level">Level</label>
@@ -115,20 +133,36 @@
           <div class="field">
             <label class="nb-label" for="iv-type">Interview Type</label>
             <select class="nb-select" id="iv-type">
-              <option value="technical">Technical</option>
-              <option value="project">Project-Based</option>
-              <option value="hr">HR / Behavioral</option>
+              <option value="technical">Technical (Role-Specific)</option>
+              <option value="mixed">Mixed Full Mock (Tech + Project + HR)</option>
+              <option value="project">Project-Based Deep Dive</option>
+              <option value="hr">HR / Behavioral (STAR)</option>
             </select>
           </div>
+          <div class="field">
+            <label class="nb-label" for="iv-count">Number of Questions</label>
+            <select class="nb-select" id="iv-count">
+              <option value="5">5 Questions (Quick Prep)</option>
+              <option value="8" selected>8 Questions (Standard Round)</option>
+              <option value="12">12 Questions (Full Interview)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="nb-label" for="iv-jd">Optional Target JD Snippet</label>
+            <input class="nb-input" id="iv-jd" placeholder="Paste key JD skills to tailor questions">
+          </div>
         </div>
-        <button type="button" class="btn btn-sm btn-blue" id="btn-gen-iv">Generate Questions</button>
+        <div class="action-bar">
+          <button type="button" class="btn btn-sm btn-blue" id="btn-gen-iv">Generate Questions</button>
+          <span class="hint" id="iv-track-label"></span>
+        </div>
         <div id="iv-questions-wrap" class="intel-panel" hidden></div>
         <div id="iv-eval-output" class="intel-panel" hidden></div>
       </div>
     </details>
 
     <!-- MODULE 10: APPLICATION TRACKER -->
-    <details class="nb-details" open>
+    <details class="nb-details" id="hub-tracker" open>
       <summary>08 &mdash; Job Application Tracker</summary>
       <div class="nb-details-body">
         <div class="field-grid-2">

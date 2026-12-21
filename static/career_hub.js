@@ -25,6 +25,31 @@
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); });
   }
 
+  function makeCopyBtn(label, textToCopy) {
+    var b = el('button', 'btn btn-xs', label);
+    b.type = 'button';
+    b.addEventListener('click', function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(String(textToCopy || '')).then(function () {
+          if (window.showToast) window.showToast('Copied to clipboard!', 'success');
+        });
+      }
+    });
+    return b;
+  }
+
+  /* Career Hub Quick-Jump Navigation (opens collapsed accordions) */
+  var hubLinks = Array.prototype.slice.call(document.querySelectorAll('.career-hub-nav a'));
+  hubLinks.forEach(function (link) {
+    link.addEventListener('click', function () {
+      var id = (link.getAttribute('href') || '').replace('#', '');
+      var target = id ? document.getElementById(id) : null;
+      if (target && target.tagName === 'DETAILS') target.open = true;
+      hubLinks.forEach(function (a) { a.classList.remove('is-active'); });
+      link.classList.add('is-active');
+    });
+  });
+
   /* 01: Resume Truth Engine */
   var btnTruth = document.getElementById('btn-run-truth');
   if (btnTruth) {
@@ -73,7 +98,9 @@
         out.append(el('strong', '', d.professional_title), el('p', 'hint mt-xs', d.summary));
         var ul = el('ul', 'rp-bullets mt-xs');
         (d.bullets || []).forEach(function (b) { ul.append(el('li', '', b)); });
-        out.append(ul, el('p', 'hint mt-xs', d.factuality_note || ''));
+        var copyRow = el('div', 'action-bar mt-xs');
+        copyRow.append(makeCopyBtn('Copy Bullets', (d.bullets || []).map(function (b) { return '- ' + b; }).join('\n')));
+        out.append(ul, copyRow, el('p', 'hint mt-xs', d.factuality_note || ''));
       });
     });
   }
@@ -112,9 +139,13 @@
         var d = res.body;
         out.append(el('span', 'badge badge-green', 'Completeness: ' + d.completeness_score + '/100'));
         var hBox = el('div', 'intel-box mt-xs');
-        hBox.append(el('div', 'intel-box-title', 'Suggested Headline'), el('strong', '', d.headline));
+        var hHead = el('div', 'flex flex-between items-center mb-xs');
+        hHead.append(el('div', 'intel-box-title', 'Suggested Headline'), makeCopyBtn('Copy', d.headline));
+        hBox.append(hHead, el('strong', '', d.headline));
         var aBox = el('div', 'intel-box mt-xs');
-        aBox.append(el('div', 'intel-box-title', 'Suggested About Section'), el('p', '', d.about));
+        var aHead = el('div', 'flex flex-between items-center mb-xs');
+        aHead.append(el('div', 'intel-box-title', 'Suggested About Section'), makeCopyBtn('Copy', d.about));
+        aBox.append(aHead, el('p', '', d.about));
         out.append(hBox, aBox, el('p', 'hint mt-xs', d.note || ''));
       });
     });
@@ -177,58 +208,115 @@
 
   /* 07: AI Interview Simulator */
   var currentQuestions = [];
+  var roleInput = document.getElementById('iv-role');
+  var presetBtns = Array.prototype.slice.call(document.querySelectorAll('.role-preset-btn'));
+  presetBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var roleName = btn.getAttribute('data-role-preset') || '';
+      if (roleInput) roleInput.value = roleName;
+      presetBtns.forEach(function (b) { b.classList.remove('is-active'); });
+      btn.classList.add('is-active');
+    });
+  });
+
   var btnGenIv = document.getElementById('btn-gen-iv');
   if (btnGenIv) {
     btnGenIv.addEventListener('click', function () {
       var wrap = document.getElementById('iv-questions-wrap');
+      var eo = document.getElementById('iv-eval-output');
+      var trackLbl = document.getElementById('iv-track-label');
+      var qCountEl = document.getElementById('iv-count');
+      var jdEl = document.getElementById('iv-jd');
+      btnGenIv.disabled = true;
+      btnGenIv.textContent = 'Generating...';
       postJson('/api/interview/questions', {
-        role_title: document.getElementById('iv-role').value,
+        role_title: roleInput ? roleInput.value : 'Software Engineer',
         company: document.getElementById('iv-company').value,
         experience_level: document.getElementById('iv-level').value,
         interview_type: document.getElementById('iv-type').value,
+        count: qCountEl ? parseInt(qCountEl.value, 10) : 8,
+        job_description: jdEl ? jdEl.value : '',
         profile: currentDraftProfile()
       }).then(function (res) {
         currentQuestions = res.body.questions || [];
+        if (eo) { eo.hidden = true; eo.replaceChildren(); }
         wrap.hidden = false;
         wrap.replaceChildren();
+        if (trackLbl && currentQuestions.length) {
+          trackLbl.textContent = 'Track: ' + (currentQuestions[0].role_track || 'General') + ' \u2022 ' + currentQuestions.length + ' questions ready';
+        }
         currentQuestions.forEach(function (q, idx) {
-          var f = el('div', 'field');
-          f.append(el('label', 'nb-label', 'Q' + (idx + 1) + ': ' + q.question));
+          var card = el('div', 'iv-q-card');
+          var meta = el('div', 'iv-q-meta');
+          meta.append(el('span', 'badge badge-black', 'Q' + (idx + 1)));
+          if (q.focus) meta.append(el('span', 'badge badge-blue', q.focus));
+          if (q.difficulty) {
+            var dCls = q.difficulty === 'Hard' ? 'badge-pink' : (q.difficulty === 'Easy' ? 'badge-green' : 'badge-yellow');
+            meta.append(el('span', 'badge ' + dCls, q.difficulty));
+          }
+          var wcBadge = el('span', 'hint', '0 words');
+          wcBadge.style.marginLeft = 'auto';
+          meta.append(wcBadge);
+
+          var lbl = el('label', 'nb-label', q.question);
+          lbl.setAttribute('for', 'iv-ans-' + idx);
+          lbl.style.display = 'block';
+          lbl.style.marginBottom = '0.45rem';
+
           var ta = el('textarea', 'nb-textarea');
-          ta.rows = 2;
+          ta.id = 'iv-ans-' + idx;
+          ta.rows = 3;
           ta.dataset.qIdx = String(idx);
-          ta.placeholder = 'Type your answer...';
-          f.append(ta);
-          wrap.append(f);
+          ta.placeholder = 'Write your structured answer (aim for 40\u2013120 words with a real example)...';
+          ta.addEventListener('input', function () {
+            var words = ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0;
+            wcBadge.textContent = words + (words === 1 ? ' word' : ' words');
+          });
+
+          card.append(meta, lbl, ta);
+          if (q.prep_tip) {
+            var tip = el('details', 'iv-q-tip');
+            tip.append(el('summary', '', 'What interviewers look for (prep tip)'), el('p', '', q.prep_tip));
+            card.append(tip);
+          }
+          wrap.append(card);
         });
-        var evalBtn = el('button', 'btn btn-sm btn-green', 'Evaluate Answers');
+        var evalBtn = el('button', 'btn btn-green', 'Evaluate All Answers');
         evalBtn.type = 'button';
         evalBtn.addEventListener('click', function () {
           var pairs = currentQuestions.map(function (q, idx) {
             var ta = wrap.querySelector('[data-q-idx="' + idx + '"]');
             return { question: q.question, answer: ta ? ta.value : '' };
           });
+          evalBtn.disabled = true;
+          evalBtn.textContent = 'Evaluating...';
           postJson('/api/interview/evaluate', {
-            role_title: document.getElementById('iv-role').value,
+            role_title: roleInput ? roleInput.value : 'Software Engineer',
             company: document.getElementById('iv-company').value,
             experience_level: document.getElementById('iv-level').value,
             interview_type: document.getElementById('iv-type').value,
             qa_pairs: pairs
           }).then(function (er) {
-            var eo = document.getElementById('iv-eval-output');
             eo.hidden = false;
             eo.replaceChildren();
-            eo.append(el('span', 'badge badge-yellow', 'Practice Score: ' + er.body.overall_score + '/100'));
+            eo.append(el('span', 'badge ' + (er.body.overall_score >= 75 ? 'badge-green' : 'badge-yellow'), 'Overall Practice Score: ' + er.body.overall_score + '/100'));
             var ul = el('ul', 'tips-list mt-xs');
-            (er.body.evaluations || []).forEach(function (ev) {
+            (er.body.evaluations || []).forEach(function (ev, i) {
               var li = el('li', ev.score >= 80 ? 'tip-ok' : '');
-              li.append(el('span', 'badge', ev.score + '%'), el('span', '', ev.feedback));
+              li.append(el('span', 'badge', 'Q' + (i + 1) + ': ' + ev.score + '%'), el('span', '', ev.feedback + ' (' + ev.word_count + ' words)'));
               ul.append(li);
             });
             eo.append(ul, el('p', 'hint mt-xs', er.body.disclaimer || ''));
+            eo.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }).finally(function () {
+            evalBtn.disabled = false;
+            evalBtn.textContent = 'Evaluate All Answers';
           });
         });
         wrap.append(evalBtn);
+      }).finally(function () {
+        btnGenIv.disabled = false;
+        btnGenIv.textContent = 'Generate Questions';
       });
     });
   }
@@ -252,13 +340,31 @@
         var info = el('div');
         info.append(el('strong', '', a.job_title + ' @ ' + a.company));
         info.append(el('div', 'version-meta', a.status + (a.notes ? ' \u2022 ' + a.notes : '')));
-        var actions = el('div', 'flex');
+        var actions = el('div', 'flex items-center');
+        var sel = el('select', 'nb-select');
+        sel.style.minHeight = '34px';
+        sel.style.padding = '0.25rem 2rem 0.25rem 0.55rem';
+        sel.style.fontSize = '0.78rem';
+        sel.style.width = 'auto';
+        ['Interested', 'Applied', 'Assessment', 'Interview Scheduled', 'Interview Completed', 'Offer Received', 'Rejected', 'Withdrawn'].forEach(function (st) {
+          var opt = el('option', '', st);
+          opt.value = st;
+          if (st === a.status) opt.selected = true;
+          sel.append(opt);
+        });
+        sel.addEventListener('change', function () {
+          fetch('/api/applications/' + a.id, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: sel.value })
+          }).then(refreshApps);
+        });
         var del = el('button', 'btn btn-xs btn-pink', 'Delete');
         del.type = 'button';
         del.addEventListener('click', function () {
           fetch('/api/applications/' + a.id, { method: 'DELETE' }).then(refreshApps);
         });
-        actions.append(del);
+        actions.append(sel, del);
         row.append(info, actions);
         listEl.append(row);
       });

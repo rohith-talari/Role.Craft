@@ -850,6 +850,10 @@ def api_career_gap():
 def api_interview_questions():
     payload = request.get_json(silent=True) or {}
     profile = _resolve_profile(payload.get("profile") if isinstance(payload.get("profile"), dict) else payload)
+    try:
+        q_count = int(payload.get("count", 8))
+    except (TypeError, ValueError):
+        q_count = 8
     qs = InterviewSimulatorService.generate_questions(
         payload.get("role_title", "Software Engineer"),
         payload.get("company", ""),
@@ -857,6 +861,7 @@ def api_interview_questions():
         payload.get("interview_type", "technical"),
         profile=profile,
         jd_text=payload.get("job_description", ""),
+        count=q_count,
     )
     return jsonify({"questions": qs})
 

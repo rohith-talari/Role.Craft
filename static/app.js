@@ -162,4 +162,106 @@
   if (document.querySelector('.mobile-dock')) {
     document.body.classList.add('has-mobile-dock');
   }
+
+  /* --- Global Upgrade Plan Modal (auto-shown on HTTP 402 limit exhaustion) --- */
+  function closeUpgradeModal() {
+    var existing = document.getElementById('rc-upgrade-modal');
+    if (existing) existing.remove();
+  }
+
+  window.showUpgradeModal = function (info) {
+    info = info || {};
+    closeUpgradeModal();
+    var overlay = document.createElement('div');
+    overlay.id = 'rc-upgrade-modal';
+    overlay.className = 'rc-modal-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'rc-upgrade-title');
+
+    var box = document.createElement('div');
+    box.className = 'rc-modal-box';
+
+    var header = document.createElement('div');
+    header.className = 'rc-modal-header';
+    var badge = document.createElement('span');
+    badge.className = 'badge badge-pink';
+    badge.textContent = 'Limit Reached';
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'btn btn-xs';
+    closeBtn.setAttribute('aria-label', 'Close upgrade prompt');
+    closeBtn.textContent = '\u00D7';
+    closeBtn.addEventListener('click', closeUpgradeModal);
+    header.append(badge, closeBtn);
+
+    var title = document.createElement('h2');
+    title.id = 'rc-upgrade-title';
+    title.className = 'rc-modal-title';
+    title.textContent = 'Upgrade Your Plan to Continue';
+
+    var msg = document.createElement('p');
+    msg.className = 'rc-modal-msg';
+    msg.textContent = info.error || 'You have exhausted your current plan limit. Choose a plan below to keep going immediately.';
+
+    var plansRow = document.createElement('div');
+    plansRow.className = 'rc-modal-plans';
+    [
+      { code: 'daily_pass', name: 'Daily Pass', price: '\u20B950 / day', note: '24-hour basic essentials', cls: 'btn-yellow' },
+      { code: 'pro', name: 'Pro Plan', price: '\u20B9199 / mo', note: 'Full optimization suite', cls: 'btn-green' },
+      { code: 'career_elite', name: 'Career Elite', price: '\u20B9399 / mo', note: 'Unlimited prep & tools', cls: 'btn-blue' }
+    ].forEach(function (pl) {
+      var a = document.createElement('a');
+      a.href = '/pricing?plan=' + encodeURIComponent(pl.code);
+      a.className = 'btn ' + pl.cls + ' rc-modal-plan-btn';
+      var strong = document.createElement('strong');
+      strong.textContent = pl.name + ' \u2014 ' + pl.price;
+      var small = document.createElement('span');
+      small.className = 'rc-modal-plan-note';
+      small.textContent = pl.note;
+      a.append(strong, small);
+      plansRow.appendChild(a);
+    });
+
+    var foot = document.createElement('div');
+    foot.className = 'rc-modal-foot';
+    var later = document.createElement('button');
+    later.type = 'button';
+    later.className = 'btn btn-sm';
+    later.textContent = 'Maybe Later';
+    later.addEventListener('click', closeUpgradeModal);
+    foot.appendChild(later);
+
+    box.append(header, title, msg, plansRow, foot);
+    overlay.appendChild(box);
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) closeUpgradeModal();
+    });
+    document.body.appendChild(overlay);
+    closeBtn.focus();
+  };
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && document.getElementById('rc-upgrade-modal')) {
+      closeUpgradeModal();
+    }
+  });
+
+  if (window.fetch) {
+    var nativeFetch = window.fetch.bind(window);
+    window.fetch = function () {
+      return nativeFetch.apply(null, arguments).then(function (resp) {
+        if (resp && resp.status === 402) {
+          try {
+            resp.clone().json().then(function (body) {
+              if (body && body.upgrade_required) {
+                window.showUpgradeModal(body);
+              }
+            }).catch(function () {});
+          } catch (e) {}
+        }
+        return resp;
+      });
+    };
+  }
 })();

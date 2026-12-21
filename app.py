@@ -362,9 +362,27 @@ def api_analyze():
     return jsonify(ctx["analysis"])
 
 
+def _upgrade_required_response(info):
+    return jsonify({
+        "error": info.get("reason", "Plan limit reached. Upgrade your plan to continue."),
+        "upgrade_required": True,
+        "feature": info.get("feature", ""),
+        "plan_code": info.get("plan_code", "free"),
+        "plan_name": info.get("plan_name", "Free Plan"),
+        "used": info.get("used", 0),
+        "limit": info.get("limit", 0),
+        "upgrade_url": "/pricing",
+    }), 402
+
+
 @app.route("/api/jd/analyze", methods=["POST"])
 def api_jd_analyze():
     """Parse & persist a Job Description, returning structured JSON + match & gap analysis."""
+    uid = _current_user_id()
+    allowed, info = EntitlementService.check_entitlement(uid, "jd_analyses")
+    if not allowed:
+        return _upgrade_required_response(info)
+
     payload = request.get_json(silent=True) or request.form.to_dict()
     raw_jd = payload.get("job_description") or payload.get("jd_text") or ""
     use_ai = bool(payload.get("use_ai", True))
@@ -374,6 +392,8 @@ def api_jd_analyze():
         jd_record = JobDescriptionService.analyze_and_save(raw_jd, save=save_jd, use_ai=use_ai)
     except JDValidationError as exc:
         return jsonify({"error": str(exc)}), 400
+
+    EntitlementService.record_usage(uid, "jd_analyses")
 
     parsed_jd = jd_record["parsed"]
     profile_data = payload.get("profile") if isinstance(payload.get("profile"), dict) else payload
@@ -413,10 +433,21 @@ def api_optimize():
     save_version = bool(payload.get("save_version", False))
     version_name = (payload.get("version_name") or "").strip()
 
+    uid = _current_user_id()
+    allowed, info = EntitlementService.check_entitlement(uid, "resume_generations")
+    if not allowed:
+        return _upgrade_required_response(info)
+    if save_version:
+        s_ok, s_info = EntitlementService.check_entitlement(uid, "saved_resumes")
+        if not s_ok:
+            return _upgrade_required_response(s_info)
+
     try:
         jd_record = JobDescriptionService.analyze_and_save(raw_jd, save=True, use_ai=use_ai)
     except JDValidationError as exc:
         return jsonify({"error": str(exc)}), 400
+
+    EntitlementService.record_usage(uid, "resume_generations")
 
     parsed_jd = jd_record["parsed"]
     profile_data = payload.get("profile") if isinstance(payload.get("profile"), dict) else payload
@@ -499,6 +530,10 @@ def api_versions():
     uid = _current_user_id()
     if request.method == "GET":
         return jsonify({"versions": ResumeVersionService.list_versions(user_id=uid)})
+
+    allowed, info = EntitlementService.check_entitlement(uid, "saved_resumes")
+    if not allowed:
+        return _upgrade_required_response(info)
 
     payload = request.get_json(silent=True) or {}
     content = CandidateProfileService.normalize_profile(payload.get("content") or payload)
@@ -587,6 +622,9 @@ def api_audit_analyze():
     """
     storage_object_key = ""
     uid = _current_user_id()
+    allowed, info = EntitlementService.check_entitlement(uid, "ats_audits")
+    if not allowed:
+        return _upgrade_required_response(info)
     if request.files and "resume_file" in request.files and request.files["resume_file"].filename:
         f = request.files["resume_file"]
         file_bytes = f.read()
@@ -648,6 +686,7 @@ def api_audit_analyze():
         storage_object_key=storage_object_key,
         user_id=uid,
     )
+    EntitlementService.record_usage(uid, "ats_audits")
     return jsonify({"report": report, "ai_status": get_ai_status()})
 
 
@@ -799,7 +838,7 @@ def api_truth_check():
     uid = _current_user_id()
     allowed, info = EntitlementService.check_entitlement(uid, "truth_checks")
     if not allowed:
-        return jsonify({"error": info["reason"], "upgrade_required": True}), 402
+        return _upgrade_required_response(info)
     res = ResumeTruthService.verify(resume_text, profile)
     EntitlementService.record_usage(uid, "truth_checks")
     return jsonify(res)
@@ -811,7 +850,7 @@ def api_project_enhance():
     uid = _current_user_id()
     allowed, info = EntitlementService.check_entitlement(uid, "project_enhancements")
     if not allowed:
-        return jsonify({"error": info["reason"], "upgrade_required": True}), 402
+        return _upgrade_required_response(info)
     try:
         res = ProjectEnhancementService.enhance(payload)
     except ValueError as exc:
@@ -829,30 +868,51 @@ def api_recruiter_simulate():
 
 @app.route("/api/linkedin-optimize", methods=["POST"])
 def api_linkedin_optimize():
+    uid = _current_user_id()
+    allowed, info = EntitlementService.check_entitlement(uid, "linkedin_analyses")
+    if not allowed:
+        return _upgrade_required_response(info)
     payload = request.get_json(silent=True) or {}
     profile = _resolve_profile(payload.get("profile") if isinstance(payload.get("profile"), dict) else payload)
-    return jsonify(LinkedInOptimizerService.optimize(profile, payload.get("target_role", "")))
+    res = LinkedInOptimizerService.optimize(profile, payload.get("target_role", ""))
+    EntitlementService.record_usage(uid, "linkedin_analyses")
+    return jsonify(res)
 
 
 @app.route("/api/github-analyze", methods=["POST"])
 def api_github_analyze():
+    uid = _current_user_id()
+    allowed, info = EntitlementService.check_entitlement(uid, "github_analyses")
+    if not allowed:
+        return _upgrade_required_response(info)
     payload = request.get_json(silent=True) or {}
     try:
         res = GitHubAnalyzerService.analyze(payload.get("github_url", ""))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
+    EntitlementService.record_usage(uid, "github_analyses")
     return jsonify(res)
 
 
 @app.route("/api/career-gap", methods=["POST"])
 def api_career_gap():
+    uid = _current_user_id()
+    allowed, info = EntitlementService.check_entitlement(uid, "career_gap_analyses")
+    if not allowed:
+        return _upgrade_required_response(info)
     payload = request.get_json(silent=True) or {}
     profile = _resolve_profile(payload.get("profile") if isinstance(payload.get("profile"), dict) else payload)
-    return jsonify(CareerGapService.analyze(profile, payload.get("target_role", ""), payload.get("job_description", "")))
+    res = CareerGapService.analyze(profile, payload.get("target_role", ""), payload.get("job_description", ""))
+    EntitlementService.record_usage(uid, "career_gap_analyses")
+    return jsonify(res)
 
 
 @app.route("/api/interview/questions", methods=["POST"])
 def api_interview_questions():
+    uid = _current_user_id()
+    allowed, info = EntitlementService.check_entitlement(uid, "interview_sessions")
+    if not allowed:
+        return _upgrade_required_response(info)
     payload = request.get_json(silent=True) or {}
     profile = _resolve_profile(payload.get("profile") if isinstance(payload.get("profile"), dict) else payload)
     try:
@@ -868,6 +928,7 @@ def api_interview_questions():
         jd_text=payload.get("job_description", ""),
         count=q_count,
     )
+    EntitlementService.record_usage(uid, "interview_sessions")
     return jsonify({"questions": qs})
 
 
@@ -891,6 +952,9 @@ def api_applications():
     uid = _current_user_id()
     if request.method == "GET":
         return jsonify(ApplicationTrackerService.list_applications(user_id=uid))
+    allowed, info = EntitlementService.check_entitlement(uid, "applications")
+    if not allowed:
+        return _upgrade_required_response(info)
     payload = request.get_json(silent=True) or {}
     try:
         item = ApplicationTrackerService.create(payload, user_id=uid)
@@ -1044,6 +1108,7 @@ def api_admin_update_plan(code):
     try:
         plan = EntitlementService.update_plan(
             code,
+            daily_price_inr=payload.get("daily_price_inr"),
             monthly_price_inr=payload.get("monthly_price_inr"),
             yearly_price_inr=payload.get("yearly_price_inr"),
             limits=payload.get("limits"),

@@ -127,10 +127,18 @@ class PaymentService:
         plan = EntitlementService.get_plan(plan_code)
         if not plan or not plan["is_active"]:
             raise PaymentError("Selected subscription plan is not available.")
-        cycle = "yearly" if billing_cycle == "yearly" else "monthly"
-        amount_inr = plan["yearly_price_inr"] if cycle == "yearly" else plan["monthly_price_inr"]
+        raw_cycle = str(billing_cycle or "monthly").strip().lower()
+        if raw_cycle == "daily":
+            cycle = "daily"
+            amount_inr = int(plan.get("daily_price_inr") or 0)
+        elif raw_cycle == "yearly":
+            cycle = "yearly"
+            amount_inr = int(plan["yearly_price_inr"])
+        else:
+            cycle = "monthly"
+            amount_inr = int(plan["monthly_price_inr"])
         if amount_inr <= 0:
-            raise PaymentError("Free plan does not require a payment order.")
+            raise PaymentError("Selected plan does not have a valid price for this billing cycle.")
 
         key_id = (os.environ.get("RAZORPAY_KEY_ID") or "").strip()
         key_secret = (os.environ.get("RAZORPAY_KEY_SECRET") or "").strip()
@@ -213,7 +221,7 @@ class PaymentService:
             if tx["status"] == "captured":
                 already_processed = True
             else:
-                days = 365 if tx["billing_cycle"] == "yearly" else 30
+                days = 1 if tx["billing_cycle"] == "daily" else (365 if tx["billing_cycle"] == "yearly" else 30)
                 period_end = (now_dt + timedelta(days=days)).isoformat()
 
                 conn.execute(
@@ -298,7 +306,7 @@ class PaymentService:
                         (payment_id or tx["razorpay_payment_id"], now, tx["id"]),
                     )
                     if not already_captured:
-                        days = 365 if tx["billing_cycle"] == "yearly" else 30
+                        days = 1 if tx["billing_cycle"] == "daily" else (365 if tx["billing_cycle"] == "yearly" else 30)
                         notify_period_end = (now_dt + timedelta(days=days)).isoformat()
                         conn.execute(
                             "UPDATE user_subscriptions SET status = 'expired', updated_at = ? WHERE user_id = ? AND status = 'active'",

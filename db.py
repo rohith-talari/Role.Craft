@@ -54,6 +54,7 @@ DEFAULT_PLANS = [
     {
         "code": "free",
         "name": "Free Plan",
+        "daily_price_inr": 0,
         "monthly_price_inr": 0,
         "yearly_price_inr": 0,
         "limits": {
@@ -78,8 +79,37 @@ DEFAULT_PLANS = [
         ],
     },
     {
+        "code": "daily_pass",
+        "name": "Daily Pass",
+        "daily_price_inr": 50,
+        "monthly_price_inr": 0,
+        "yearly_price_inr": 0,
+        "limits": {
+            "resume_generations": 10,
+            "jd_analyses": 15,
+            "ats_audits": 10,
+            "project_enhancements": 8,
+            "truth_checks": 8,
+            "linkedin_analyses": 3,
+            "github_analyses": 2,
+            "interview_sessions": 3,
+            "career_gap_analyses": 5,
+            "saved_resumes": 5,
+            "applications": 15,
+        },
+        "features": [
+            "24-hour access to core resume essentials",
+            "Up to 10 optimized resumes & 10 ATS audits",
+            "15 JD analyses & keyword matching reports",
+            "Up to 5 saved resume versions",
+            "Truth Check, Project Enhancer & 3 interview rounds",
+            "PDF & DOCX exports (valid 1 day)",
+        ],
+    },
+    {
         "code": "pro",
         "name": "Pro Plan",
+        "daily_price_inr": 0,
         "monthly_price_inr": 199,
         "yearly_price_inr": 1990,
         "limits": {
@@ -107,6 +137,7 @@ DEFAULT_PLANS = [
     {
         "code": "career_elite",
         "name": "Career Elite Plan",
+        "daily_price_inr": 0,
         "monthly_price_inr": 399,
         "yearly_price_inr": 3990,
         "limits": {
@@ -524,15 +555,16 @@ def _seed_default_plans(conn, now):
         conn.execute(
             """
             INSERT INTO subscription_plans (
-                code, name, monthly_price_inr, yearly_price_inr,
+                code, name, daily_price_inr, monthly_price_inr, yearly_price_inr,
                 limits_json, features_json, is_active, updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
             ON CONFLICT (code) DO NOTHING
             """,
             (
                 plan["code"],
                 plan["name"],
+                plan.get("daily_price_inr", 0),
                 plan["monthly_price_inr"],
                 plan["yearly_price_inr"],
                 json.dumps(plan["limits"]),
@@ -622,6 +654,7 @@ def _init_postgres_db(now):
             id SERIAL PRIMARY KEY,
             code TEXT NOT NULL UNIQUE,
             name TEXT NOT NULL,
+            daily_price_inr INTEGER NOT NULL DEFAULT 0,
             monthly_price_inr INTEGER NOT NULL DEFAULT 0,
             yearly_price_inr INTEGER NOT NULL DEFAULT 0,
             limits_json TEXT NOT NULL DEFAULT '{}',
@@ -749,6 +782,7 @@ def _init_postgres_db(now):
         _ensure_pg_column(conn, "user_subscriptions", "razorpay_order_id", "TEXT DEFAULT ''")
         _ensure_pg_column(conn, "user_subscriptions", "razorpay_payment_id", "TEXT DEFAULT ''")
         _ensure_pg_column(conn, "payment_transactions", "admin_email_sent_at", "TEXT DEFAULT ''")
+        _ensure_pg_column(conn, "subscription_plans", "daily_price_inr", "INTEGER NOT NULL DEFAULT 0")
         _seed_default_plans(conn, now)
         conn.commit()
 
@@ -832,6 +866,7 @@ def _init_sqlite_db(now):
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 code TEXT NOT NULL UNIQUE,
                 name TEXT NOT NULL,
+                daily_price_inr INTEGER NOT NULL DEFAULT 0,
                 monthly_price_inr INTEGER NOT NULL DEFAULT 0,
                 yearly_price_inr INTEGER NOT NULL DEFAULT 0,
                 limits_json TEXT NOT NULL DEFAULT '{}',
@@ -956,6 +991,7 @@ def _init_sqlite_db(now):
         _ensure_sqlite_column(conn, "user_subscriptions", "razorpay_order_id", "TEXT DEFAULT ''")
         _ensure_sqlite_column(conn, "user_subscriptions", "razorpay_payment_id", "TEXT DEFAULT ''")
         _ensure_sqlite_column(conn, "payment_transactions", "admin_email_sent_at", "TEXT DEFAULT ''")
+        _ensure_sqlite_column(conn, "subscription_plans", "daily_price_inr", "INTEGER NOT NULL DEFAULT 0")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_resume_versions_user ON resume_versions(user_id);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_audit_reports_user ON audit_reports(user_id);")
 
@@ -982,11 +1018,18 @@ def _pg_schema_ready(conn):
           AND (
             (table_name = 'audit_reports' AND column_name = 'storage_object_key') OR
             (table_name = 'user_subscriptions' AND column_name = 'razorpay_order_id') OR
-            (table_name = 'payment_transactions' AND column_name = 'admin_email_sent_at')
+            (table_name = 'payment_transactions' AND column_name = 'admin_email_sent_at') OR
+            (table_name = 'subscription_plans' AND column_name = 'daily_price_inr')
           )
         """
     ).fetchone()[0]
-    return col_cnt == 3
+    if col_cnt < 4:
+        return False
+    # Also ensure daily_pass seed row exists
+    daily_exists = conn.execute(
+        "SELECT 1 FROM subscription_plans WHERE code = 'daily_pass'"
+    ).fetchone()
+    return daily_exists is not None
 
 
 def init_db(force=False):

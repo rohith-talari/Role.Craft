@@ -21,6 +21,12 @@
     {% endif %}
 
     {% if current_user %}
+      {% if subscription.expired_plan_code %}
+      <div class="nb-alert nb-alert-warn mb-md" role="alert">
+        <strong>Plan Expired:</strong> Your previous <strong>{{ subscription.expired_plan_code|replace('_', ' ')|title }}</strong> has expired. Renew with the ₹50/day Daily Pass or upgrade to keep higher limits.
+        <a href="{{ url_for('pricing_page') }}" class="btn btn-xs btn-yellow" style="margin-left:0.5rem;">Upgrade Plan</a>
+      </div>
+      {% endif %}
       <div class="card mb-md">
         <div class="card-header">
           <div>
@@ -126,11 +132,17 @@
 
       <!-- MONTHLY USAGE -->
       <div class="card">
-        <div class="card-title mb-xs">Monthly Usage ({{ usage.period }})</div>
+        <div class="card-header">
+          <div class="card-title">Plan Usage ({{ usage.period }})</div>
+          <a href="{{ url_for('pricing_page') }}" class="btn btn-xs btn-yellow">Upgrade Plan</a>
+        </div>
         <div class="intel-grid">
           {% for feat, stat in usage.usage.items() %}
-          <div class="intel-box">
-            <div class="intel-box-title">{{ feat.replace('_', ' ') }}</div>
+          <div class="intel-box{% if stat.exhausted %} usage-exhausted{% endif %}">
+            <div class="flex flex-between items-center">
+              <div class="intel-box-title" style="margin:0;">{{ feat.replace('_', ' ') }}</div>
+              {% if stat.exhausted %}<span class="badge badge-pink">Limit Reached</span>{% endif %}
+            </div>
             <strong>{{ stat.used }} / {{ stat.limit }}</strong>
           </div>
           {% endfor %}

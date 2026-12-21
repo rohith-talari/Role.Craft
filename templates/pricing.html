@@ -22,14 +22,23 @@
 
     <div class="jobs-grid">
       {% for plan in plans %}
-      <article class="card" style="display:flex; flex-direction:column; gap:0.75rem;">
+      {% set is_daily = (plan.daily_price_inr and plan.daily_price_inr > 0 and plan.monthly_price_inr == 0) %}
+      <article class="card{% if request.args.get('plan') == plan.code %} plan-card-highlight{% endif %}" style="display:flex; flex-direction:column; gap:0.75rem;" data-plan-card="{{ plan.code }}">
         <div class="flex flex-between items-center">
           <h2 style="font-size:1.3rem;">{{ plan.name }}</h2>
-          {% if subscription.plan_code == plan.code %}<span class="badge badge-green">Active</span>{% endif %}
+          {% if subscription.plan_code == plan.code %}
+            <span class="badge badge-green">Active</span>
+          {% elif is_daily %}
+            <span class="badge badge-yellow">24-Hr Pass</span>
+          {% endif %}
         </div>
-        <div class="display plan-price" data-monthly="₹{{ plan.monthly_price_inr }}/mo" data-yearly="₹{{ plan.yearly_price_inr }}/yr" style="font-size:2rem;">
-          ₹{{ plan.monthly_price_inr }}/mo
-        </div>
+        {% if is_daily %}
+          <div class="display" style="font-size:2rem;">₹{{ plan.daily_price_inr }}/day</div>
+        {% else %}
+          <div class="display plan-price" data-monthly="₹{{ plan.monthly_price_inr }}/mo" data-yearly="₹{{ plan.yearly_price_inr }}/yr" style="font-size:2rem;">
+            ₹{{ plan.monthly_price_inr }}/mo
+          </div>
+        {% endif %}
         <ul class="rp-bullets" style="font-size:0.9rem; line-height:1.55;">
           {% for feat in plan.features %}<li>{{ feat }}</li>{% endfor %}
         </ul>
@@ -38,6 +47,8 @@
             <a href="{{ url_for('index') }}" class="btn btn-block">Use Free Plan</a>
           {% elif subscription.plan_code == plan.code %}
             <button type="button" class="btn btn-pink btn-block" id="btn-cancel-sub">Cancel Subscription</button>
+          {% elif is_daily %}
+            <button type="button" class="btn btn-yellow btn-block btn-upgrade-plan" data-plan="{{ plan.code }}" data-cycle="daily">Get Daily Pass (₹{{ plan.daily_price_inr }}/day)</button>
           {% else %}
             <button type="button" class="btn btn-primary btn-block btn-upgrade-plan" data-plan="{{ plan.code }}">Upgrade to {{ plan.name }}</button>
           {% endif %}
@@ -104,11 +115,12 @@
     document.querySelectorAll('.btn-upgrade-plan').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var planCode = btn.getAttribute('data-plan');
+        var planCycle = btn.getAttribute('data-cycle') || cycle;
         btn.disabled = true;
         fetch('/api/payments/create-order', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ plan_code: planCode, billing_cycle: cycle })
+          body: JSON.stringify({ plan_code: planCode, billing_cycle: planCycle })
         })
           .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
           .then(function (res) {

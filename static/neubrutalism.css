@@ -3040,3 +3040,71 @@ summary,
   }
 }
 
+/* --- Global Upgrade Plan Modal (shown when plan limits are exhausted) --- */
+.rc-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  background: rgba(10, 9, 15, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.rc-modal-box {
+  width: 100%;
+  max-width: 520px;
+  background: var(--surface);
+  color: var(--text);
+  border: 3px solid var(--yellow);
+  box-shadow: 8px 8px 0 0 #000000;
+  padding: 1.4rem 1.5rem;
+}
+.rc-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+.rc-modal-title {
+  font-size: 1.35rem;
+  margin-bottom: 0.5rem;
+}
+.rc-modal-msg {
+  font-size: 0.92rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  margin-bottom: 1.1rem;
+}
+.rc-modal-plans {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+.rc-modal-plan-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  padding: 0.75rem 1rem;
+  white-space: normal;
+  width: 100%;
+}
+.rc-modal-plan-note {
+  font-size: 0.76rem;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.rc-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+.plan-card-highlight {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+.usage-exhausted {
+  border-color: var(--pink) !important;
+}
+

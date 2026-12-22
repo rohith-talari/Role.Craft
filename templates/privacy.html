@@ -16,6 +16,21 @@
 <section class="studio-wrap">
   <div class="container container-narrow">
     <div class="card card-lg" style="display:flex; flex-direction:column; gap:1.25rem;">
+      <div class="page-intro-header">
+        <div class="page-intro-copy">
+          <span class="badge badge-blue mb-xs">Data Protection</span>
+          <h2 style="font-size:1.35rem; margin-top:0.2rem;">Your Privacy Comes First</h2>
+          <p class="hint">How Rolecraft stores drafts, profiles, and optional AI requests.</p>
+        </div>
+        <img
+          src="{{ url_for('static', filename='images/pages/account-security.webp') }}"
+          alt="Privacy and security protection illustration"
+          class="page-intro-illustration is-compact"
+          loading="lazy"
+          decoding="async"
+          onerror="this.style.display='none'"
+        >
+      </div>
       <div>
         <h2 style="font-size:1.25rem; margin-bottom:0.4rem;">1. Information You Provide</h2>
         <p>When using Rolecraft, you may enter resume details (name, contact info, summary, experience, education, projects, skills, certifications, and languages), paste job descriptions, or upload PDF/DOCX resumes for auditing.</p>

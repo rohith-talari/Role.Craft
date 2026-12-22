@@ -7,15 +7,25 @@
 
 {% block content %}
 <div class="bg-yellow" style="border-bottom: var(--border-thick); padding: 1.5rem 0;">
-  <div class="container container-wide flex flex-wrap flex-between items-center">
-    <div>
-      <span class="badge badge-pink mb-xs">Ready to Ship</span>
-      <h1 class="display" style="font-size: clamp(1.8rem, 3.6vw, 2.7rem); color: #000;">{{ name or 'Your Resume' }}</h1>
-      <p style="font-family:var(--font-mono); font-size:0.82rem; color:#000;">
-        Template: <strong>{{ template_key|title }}</strong> &bull;
-        Accent: <strong>{{ accent_key|title }}</strong> &bull;
-        Effectiveness: <strong>{{ analysis.score }}/100 ({{ analysis.label }})</strong>
-      </p>
+  <div class="container container-wide flex flex-wrap flex-between items-center" style="gap:1rem;">
+    <div class="page-intro-header" style="gap:14px;">
+      <img
+        src="{{ url_for('static', filename='images/pages/resume-builder.webp') }}"
+        alt="Resume preview and export illustration"
+        class="page-intro-illustration is-compact no-print"
+        loading="lazy"
+        decoding="async"
+        onerror="this.style.display='none'"
+      >
+      <div class="page-intro-copy">
+        <span class="badge badge-pink mb-xs">Ready to Ship</span>
+        <h1 class="display" style="font-size: clamp(1.8rem, 3.6vw, 2.7rem); color: #000;">{{ name or 'Your Resume' }}</h1>
+        <p style="font-family:var(--font-mono); font-size:0.82rem; color:#000;">
+          Template: <strong>{{ template_key|title }}</strong> &bull;
+          Accent: <strong>{{ accent_key|title }}</strong> &bull;
+          Effectiveness: <strong>{{ analysis.score }}/100 ({{ analysis.label }})</strong>
+        </p>
+      </div>
     </div>
     <div class="action-bar no-print">
       <a href="{{ url_for('index') }}" class="btn">&larr; Edit Resume</a>

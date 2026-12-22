@@ -97,12 +97,20 @@
 
           <!-- 01: TEMPLATE & ACCENT -->
           <div class="card mb-md" id="template-section">
-            <div class="card-header">
-              <div>
+            <div class="page-intro-header mb-sm">
+              <div class="page-intro-copy">
                 <span class="section-label" style="margin-bottom:0.25rem;">01 &mdash; Style</span>
                 <div class="card-title">Template &amp; Accent Color</div>
+                <span class="badge badge-green mt-xs">7 Layouts &bull; 6 ATS-Safe</span>
               </div>
-              <span class="badge badge-green">7 Layouts &bull; 6 ATS-Safe</span>
+              <img
+                src="{{ url_for('static', filename='images/pages/resume-builder.webp') }}"
+                alt="Resume builder layout and styling illustration"
+                class="page-intro-illustration"
+                loading="lazy"
+                decoding="async"
+                onerror="this.style.display='none'"
+              >
             </div>
 
             <fieldset class="nb-fieldset mb-sm">

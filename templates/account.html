@@ -28,12 +28,20 @@
       </div>
       {% endif %}
       <div class="card mb-md">
-        <div class="card-header">
-          <div>
+        <div class="page-intro-header mb-sm">
+          <div class="page-intro-copy">
             <div class="card-title">{{ current_user.full_name or current_user.email }} {% if current_user.email_verified %}<span class="badge badge-green" style="vertical-align:middle; margin-left:0.35rem;">Verified</span>{% else %}<span class="badge badge-yellow" style="vertical-align:middle; margin-left:0.35rem;">Unverified</span>{% endif %}</div>
             <div class="hint">{{ current_user.email }} &bull; Role: <strong>{{ current_user.role }}</strong>{% if payments_enabled %} &bull; Plan Status: <strong>{{ subscription.status }}</strong>{% if subscription.razorpay_order_id %} &bull; Order: <strong>{{ subscription.razorpay_order_id }}</strong>{% endif %}{% if subscription.current_period_end %} &bull; Valid until: <strong>{{ subscription.current_period_end[:10] }}</strong>{% endif %}{% endif %}</div>
+            <div class="mt-xs">{% if payments_enabled %}<span class="badge badge-yellow">{{ subscription.plan_code|upper }}</span>{% else %}<span class="badge badge-green">Open Beta</span>{% endif %}</div>
           </div>
-          {% if payments_enabled %}<span class="badge badge-yellow">{{ subscription.plan_code|upper }}</span>{% else %}<span class="badge badge-green">Open Beta</span>{% endif %}
+          <img
+            src="{{ url_for('static', filename='images/pages/account-security.webp') }}"
+            alt="Secure account profile illustration"
+            class="page-intro-illustration is-compact"
+            loading="lazy"
+            decoding="async"
+            onerror="this.style.display='none'"
+          >
         </div>
         <div class="action-bar">
           <a href="{{ url_for('index') }}" class="btn btn-sm btn-yellow">Open Builder</a>
@@ -174,6 +182,22 @@
       </div>
       {% endif %}
     {% else %}
+      <div class="card mb-md">
+        <div class="page-intro-header">
+          <div class="page-intro-copy">
+            <div class="card-title">Secure Rolecraft Account</div>
+            <p class="hint">Sign in or create a free account to persist your master profile, saved resume versions, and audit history.</p>
+          </div>
+          <img
+            src="{{ url_for('static', filename='images/pages/account-security.webp') }}"
+            alt="Secure account profile illustration"
+            class="page-intro-illustration is-compact"
+            loading="lazy"
+            decoding="async"
+            onerror="this.style.display='none'"
+          >
+        </div>
+      </div>
       <div class="intel-grid">
         <div class="card">
           <div class="card-title mb-sm">Sign In</div>

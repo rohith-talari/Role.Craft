@@ -16,6 +16,23 @@
 
 <section style="padding: 2rem 0 3.5rem;">
   <div class="container container-wide">
+    <div class="card mb-md">
+      <div class="page-intro-header">
+        <div class="page-intro-copy">
+          <span class="badge badge-blue mb-xs">Live Results</span>
+          <h2 style="margin-top:0.2rem;">Skill-Based Job Matches</h2>
+          <p class="hint">Showing direct links for <strong>{{ skills }}</strong> in <strong>{{ location }}</strong>.</p>
+        </div>
+        <img
+          src="{{ url_for('static', filename='images/pages/job-match.webp') }}"
+          alt="Job search target illustration"
+          class="page-intro-illustration is-compact"
+          loading="lazy"
+          decoding="async"
+          onerror="this.style.display='none'"
+        >
+      </div>
+    </div>
     {% for skill, jobs in results.items() %}
     <div class="card mb-md">
       <div class="card-header">

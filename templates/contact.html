@@ -16,6 +16,21 @@
 <section class="studio-wrap">
   <div class="container container-narrow">
     <div class="card card-lg">
+      <div class="page-intro-header mb-sm">
+        <div class="page-intro-copy">
+          <span class="badge badge-green mb-xs">Direct Inbox</span>
+          <h2 style="font-size:1.35rem; margin-top:0.2rem;">Send a Message</h2>
+          <p class="hint">Draft below and launch Gmail, Outlook, or your default mail app in one click.</p>
+        </div>
+        <img
+          src="{{ url_for('static', filename='images/pages/contact-mail.webp') }}"
+          alt="Contact email launch illustration"
+          class="page-intro-illustration is-compact"
+          loading="lazy"
+          decoding="async"
+          onerror="this.style.display='none'"
+        >
+      </div>
       <div class="field">
         <label class="nb-label" for="contact-subject">Subject</label>
         <input class="nb-input" type="text" id="contact-subject" value="Rolecraft Inquiry" placeholder="Subject">

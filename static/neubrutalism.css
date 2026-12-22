@@ -3467,3 +3467,38 @@ main,
   }
 }
 
+/* --- Shared Page Header Illustrations (Builder, Audit, Hub, Account, Contact, Legal, Jobs, Preview) --- */
+.page-intro-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.page-intro-copy {
+  flex: 1;
+  min-width: 0;
+}
+.page-intro-illustration {
+  width: 132px;
+  height: 112px;
+  object-fit: contain;
+  flex-shrink: 0;
+  background: transparent;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 16px rgba(139, 92, 246, 0.24));
+}
+.page-intro-illustration.is-compact {
+  width: 104px;
+  height: 88px;
+}
+@media (max-width: 768px) {
+  .page-intro-header {
+    gap: 10px;
+  }
+  .page-intro-illustration,
+  .page-intro-illustration.is-compact {
+    width: 82px;
+    height: 74px;
+  }
+}
+

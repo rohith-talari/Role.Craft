@@ -26,6 +26,23 @@
 
 <section style="padding: 2rem 0 3.5rem;">
   <div class="container container-wide">
+    <div class="card mb-md">
+      <div class="page-intro-header">
+        <div class="page-intro-copy">
+          <span class="badge badge-green mb-xs">Role Alignment</span>
+          <h2 style="margin-top:0.2rem;">Matched Job Tracks</h2>
+          <p class="hint">Personalized search tracks built from the skills detected inside your resume.</p>
+        </div>
+        <img
+          src="{{ url_for('static', filename='images/pages/job-match.webp') }}"
+          alt="Job matching target illustration"
+          class="page-intro-illustration is-compact"
+          loading="lazy"
+          decoding="async"
+          onerror="this.style.display='none'"
+        >
+      </div>
+    </div>
     <div class="stats-row">
       <div class="stat-card is-yellow">
         <div class="stat-number">{{ score }}/100</div>

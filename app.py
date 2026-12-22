@@ -304,6 +304,12 @@ def _resolve_profile(payload):
 # EXISTING HTML ROUTES (UI preserved!)
 # ============================================================
 
+@app.route("/favicon.png", methods=["GET"])
+@app.route("/favicon.ico", methods=["GET"])
+def favicon():
+    return app.send_static_file("favicon.png")
+
+
 @app.route("/", methods=["GET", "POST"])
 def index():
     if request.method == "POST":

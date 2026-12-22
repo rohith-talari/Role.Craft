@@ -24,7 +24,7 @@ from services.resume_parser_service import ResumeParserService, ResumeParseError
 from services.resume_audit_service import ResumeAuditService
 from services.audit_report_service import AuditReportService
 from services.auth_service import AuthService, AuthError
-from services.entitlement_service import EntitlementService
+from services.entitlement_service import EntitlementService, is_payments_enabled
 from services.payment_service import PaymentService, PaymentError
 from services.admin_analytics_service import AdminAnalyticsService
 from services.object_storage_service import ObjectStorageService
@@ -76,7 +76,7 @@ def _current_user_id():
 
 @app.context_processor
 def inject_user_context():
-    return {"current_user": _current_user()}
+    return {"current_user": _current_user(), "payments_enabled": is_payments_enabled()}
 
 # Initialize SQLite tables on startup (idempotent, non-destructive)
 init_db()
@@ -1389,6 +1389,8 @@ def career_hub_page():
 
 @app.route("/pricing", methods=["GET"])
 def pricing_page():
+    if not is_payments_enabled():
+        return redirect("/")
     user = _current_user()
     uid = user["id"] if user else None
     return render_template(
@@ -1666,11 +1668,15 @@ def api_account_delete():
 # --- Subscription & Razorpay Payment Endpoints ---
 @app.route("/api/plans", methods=["GET"])
 def api_plans():
-    return jsonify({"plans": EntitlementService.list_plans(active_only=True), "gateway": PaymentService.get_gateway_status()})
+    if not is_payments_enabled():
+        return jsonify({"enabled": False, "plans": [], "gateway": {"configured": False, "mode": "disabled"}})
+    return jsonify({"enabled": True, "plans": EntitlementService.list_plans(active_only=True), "gateway": PaymentService.get_gateway_status()})
 
 
 @app.route("/api/payments/create-order", methods=["POST"])
 def api_payments_create_order():
+    if not is_payments_enabled():
+        return jsonify({"error": "Payment plans are temporarily disabled during development."}), 503
     user = _current_user()
     if not user:
         return jsonify({"error": "Please sign in first to upgrade your plan."}), 401
@@ -1686,6 +1692,8 @@ def api_payments_create_order():
 
 @app.route("/api/payments/verify", methods=["POST"])
 def api_payments_verify():
+    if not is_payments_enabled():
+        return jsonify({"error": "Payment plans are temporarily disabled during development."}), 503
     user = _current_user()
     if not user:
         return jsonify({"error": "Authentication required."}), 401
@@ -1715,6 +1723,8 @@ def api_webhooks_razorpay():
 
 @app.route("/api/subscription/cancel", methods=["POST"])
 def api_subscription_cancel():
+    if not is_payments_enabled():
+        return jsonify({"error": "Payment plans are temporarily disabled during development."}), 503
     user = _current_user()
     if not user:
         return jsonify({"error": "Authentication required."}), 401

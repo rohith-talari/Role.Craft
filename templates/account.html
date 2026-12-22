@@ -21,7 +21,7 @@
     {% endif %}
 
     {% if current_user %}
-      {% if subscription.expired_plan_code %}
+      {% if payments_enabled and subscription.expired_plan_code %}
       <div class="nb-alert nb-alert-warn mb-md" role="alert">
         <strong>Plan Expired:</strong> Your previous <strong>{{ subscription.expired_plan_code|replace('_', ' ')|title }}</strong> has expired. Renew with the ₹50/day Daily Pass or upgrade to keep higher limits.
         <a href="{{ url_for('pricing_page') }}" class="btn btn-xs btn-yellow" style="margin-left:0.5rem;">Upgrade Plan</a>
@@ -31,13 +31,13 @@
         <div class="card-header">
           <div>
             <div class="card-title">{{ current_user.full_name or current_user.email }} {% if current_user.email_verified %}<span class="badge badge-green" style="vertical-align:middle; margin-left:0.35rem;">Verified</span>{% else %}<span class="badge badge-yellow" style="vertical-align:middle; margin-left:0.35rem;">Unverified</span>{% endif %}</div>
-            <div class="hint">{{ current_user.email }} &bull; Role: <strong>{{ current_user.role }}</strong> &bull; Plan Status: <strong>{{ subscription.status }}</strong>{% if subscription.razorpay_order_id %} &bull; Order: <strong>{{ subscription.razorpay_order_id }}</strong>{% endif %}{% if subscription.current_period_end %} &bull; Valid until: <strong>{{ subscription.current_period_end[:10] }}</strong>{% endif %}</div>
+            <div class="hint">{{ current_user.email }} &bull; Role: <strong>{{ current_user.role }}</strong>{% if payments_enabled %} &bull; Plan Status: <strong>{{ subscription.status }}</strong>{% if subscription.razorpay_order_id %} &bull; Order: <strong>{{ subscription.razorpay_order_id }}</strong>{% endif %}{% if subscription.current_period_end %} &bull; Valid until: <strong>{{ subscription.current_period_end[:10] }}</strong>{% endif %}{% endif %}</div>
           </div>
-          <span class="badge badge-yellow">{{ subscription.plan_code|upper }}</span>
+          {% if payments_enabled %}<span class="badge badge-yellow">{{ subscription.plan_code|upper }}</span>{% else %}<span class="badge badge-green">Open Beta</span>{% endif %}
         </div>
         <div class="action-bar">
           <a href="{{ url_for('index') }}" class="btn btn-sm btn-yellow">Open Builder</a>
-          <a href="{{ url_for('pricing_page') }}" class="btn btn-sm btn-green">Manage Plan</a>
+          {% if payments_enabled %}<a href="{{ url_for('pricing_page') }}" class="btn btn-sm btn-green">Manage Plan</a>{% endif %}
           <a href="/api/account/export" class="btn btn-sm btn-blue">Export My Data (JSON)</a>
           <button type="button" class="btn btn-sm" id="btn-logout">Sign Out</button>
           <button type="button" class="btn btn-sm btn-pink" id="btn-del-account">Delete Account</button>
@@ -91,6 +91,7 @@
         {% endif %}
       </div>
 
+      {% if payments_enabled %}
       <!-- PAYMENT & BILLING HISTORY -->
       <div class="card mb-md">
         <div class="card-header">
@@ -117,6 +118,7 @@
         <p class="hint">No payment transactions yet on this account.</p>
         {% endif %}
       </div>
+      {% endif %}
 
       <!-- AUDIT HISTORY -->
       <div class="card mb-md">
@@ -151,6 +153,7 @@
         {% endif %}
       </div>
 
+      {% if payments_enabled %}
       <!-- MONTHLY USAGE -->
       <div class="card">
         <div class="card-header">
@@ -169,6 +172,7 @@
           {% endfor %}
         </div>
       </div>
+      {% endif %}
     {% else %}
       <div class="intel-grid">
         <div class="card">

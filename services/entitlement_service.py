@@ -5,9 +5,18 @@ server-side entitlement checks, and usage metering.
 """
 
 import json
+import os
 import time
 from datetime import datetime, timezone
 from db import get_connection, get_database_url, init_db
+
+
+def is_payments_enabled():
+    """Single feature flag controlling plans, quotas, and Razorpay checkout.
+    Defaults to False while the site is in development/open-beta stage.
+    Set PAYMENTS_ENABLED=true in Vercel env vars to re-activate all plans cleanly.
+    """
+    return str(os.environ.get("PAYMENTS_ENABLED") or "false").strip().lower() in ("1", "true", "yes", "on")
 
 _PLAN_CACHE = {"key": None, "expires": 0.0, "plans": []}
 _PLAN_CACHE_TTL_SECONDS = 60.0
@@ -256,7 +265,19 @@ class EntitlementService:
 
     @staticmethod
     def check_entitlement(user_id, feature_key):
-        """Return (allowed: bool, info_dict) strictly from server-side DB state."""
+        """Return (allowed: bool, info_dict) strictly from server-side DB state.
+        When PAYMENTS_ENABLED is false, all features remain open with zero limits.
+        """
+        if not is_payments_enabled():
+            return True, {
+                "plan_code": "open_beta",
+                "plan_name": "Open Beta",
+                "feature": feature_key,
+                "limit": 999999,
+                "used": 0,
+                "remaining": 999999,
+                "payments_enabled": False,
+            }
         sub = EntitlementService.get_active_subscription(user_id)
         plan = sub.get("plan") or {}
         plan_name = plan.get("name") or sub["plan_code"].replace("_", " ").title()

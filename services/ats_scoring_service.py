@@ -149,6 +149,8 @@ class ATSScoringService:
         if non_empty_dates and consistent_dates / len(non_empty_dates) >= 0.7:
             fmt_points += 2.5
             fmt_checks.append({"ok": True, "label": "Consistent date range formatting"})
+        elif not non_empty_dates:
+            fmt_checks.append({"ok": False, "label": "Add dates to Experience & Education (e.g. '2022 - 2026' or '2024 - Present')"})
         else:
             fmt_checks.append({"ok": False, "label": "Use consistent dates like '2022 - 2024' or '2023 - Present'"})
 
@@ -178,7 +180,11 @@ class ATSScoringService:
         fmt_expl = f"{sum(1 for c in fmt_checks if c['ok'])}/{len(fmt_checks)} ATS formatting checks passed."
 
         total_score = round(min(100.0, kw_score + skill_score + proj_score + exp_score + edu_score + fmt_score))
-        label = "Interview-Ready" if total_score >= 80 else ("Strong Draft" if total_score >= 60 else "Needs Work")
+        label = (
+            "Interview-Ready!"
+            if total_score >= 80
+            else ("Strong Draft" if total_score >= 60 else ("Getting Started" if total_score < 20 else "Ready to Polish"))
+        )
 
         breakdown = [
             {"key": "jd_keyword_coverage", "label": "JD Keyword Coverage", "score": round(kw_score, 1), "max": 30, "explanation": kw_expl},

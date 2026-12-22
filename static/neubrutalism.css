@@ -3534,3 +3534,61 @@ main,
   }
 }
 
+/* --- Gemini AI Suggestions inside Resume Effectiveness Panel --- */
+.eff-ai-output {
+  margin-top: 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.eff-ai-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+.eff-ai-headline {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.45;
+}
+.eff-ai-quickwin {
+  background: var(--yellow-light);
+  color: var(--text);
+  border: var(--studio-border);
+  border-left: 4px solid var(--yellow);
+  padding: 0.5rem 0.7rem;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.eff-ai-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.eff-ai-item {
+  background: var(--studio-card-sub);
+  border: var(--studio-border);
+  border-left: 4px solid var(--purple);
+  padding: 0.55rem 0.7rem;
+}
+.eff-ai-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.25rem;
+}
+.eff-ai-sec {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+.eff-ai-text {
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+

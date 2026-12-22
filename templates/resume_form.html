@@ -552,6 +552,14 @@
 
           <ul class="tips-list" id="score-tips"></ul>
 
+          <div class="eff-ai-wrap" style="border-top: var(--border-thin); padding-top: 0.7rem; margin-top: 0.65rem;">
+            <div class="flex flex-between items-center" style="gap:0.5rem; flex-wrap:wrap;">
+              <strong class="font-mono text-xs" style="letter-spacing:0.04em;">GEMINI AI SUGGESTIONS</strong>
+              <button type="button" class="btn btn-xs btn-yellow" id="btn-ai-effectiveness-tips">Get AI Suggestions</button>
+            </div>
+            <div id="ai-effectiveness-output" class="eff-ai-output" role="status" aria-live="polite" hidden></div>
+          </div>
+
           <details style="margin-top:0.65rem; border-top:var(--border-thin); padding-top:0.5rem;" id="ats-breakdown-details">
             <summary class="font-mono text-xs" style="font-weight:700; cursor:pointer;">ATS Compatibility Breakdown (6 Weights = 100%)</summary>
             <div class="ats-dim-list" id="ats-breakdown-list"></div>

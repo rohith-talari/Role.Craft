@@ -1251,6 +1251,80 @@
     });
   }
 
+  // Live Gemini AI Suggestions inside Resume Effectiveness Panel
+  var effTipsBtn = document.getElementById('btn-ai-effectiveness-tips');
+  var effTipsOut = document.getElementById('ai-effectiveness-output');
+  if (effTipsBtn && effTipsOut) {
+    effTipsBtn.addEventListener('click', function () {
+      var state = collectState();
+      syncHiddenInputs(state);
+      var origLabel = effTipsBtn.textContent;
+      effTipsBtn.disabled = true;
+      effTipsBtn.setAttribute('aria-busy', 'true');
+      effTipsBtn.textContent = 'Analyzing...';
+      effTipsOut.hidden = false;
+      effTipsOut.replaceChildren(el('div', 'hint', 'Asking Gemini AI for tailored suggestions based on your current draft...'));
+
+      fetch('/api/ai/effectiveness-tips', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({}, state, {
+          experience_json: JSON.stringify(state.experience || []),
+          education_json: JSON.stringify(state.education || []),
+          projects_json: JSON.stringify(state.projects || []),
+          skills: (state.skills || []).join(', ')
+        }))
+      })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+        .then(function (res) {
+          effTipsOut.replaceChildren();
+          if (!res.ok || !res.body || !res.body.tips) {
+            effTipsOut.append(el('div', 'hint', (res.body && res.body.error) || 'Could not fetch AI suggestions right now.'));
+            return;
+          }
+          var d = res.body;
+          var headRow = el('div', 'eff-ai-head');
+          var isLive = d.mode && d.mode.indexOf('ai:') === 0;
+          headRow.append(el('span', 'badge ' + (isLive ? 'badge-green' : 'badge-black'), isLive ? 'Live ' + d.mode.replace('ai:', '').toUpperCase() : 'Local Smart Tips'));
+          if (d.model && isLive) headRow.append(el('span', 'hint', d.model));
+          effTipsOut.append(headRow);
+
+          if (d.headline) {
+            effTipsOut.append(el('div', 'eff-ai-headline', d.headline));
+          }
+          if (d.quick_win) {
+            var qw = el('div', 'eff-ai-quickwin');
+            qw.append(el('strong', '', 'Fastest win: '));
+            qw.append(document.createTextNode(d.quick_win));
+            effTipsOut.append(qw);
+          }
+
+          var list = el('div', 'eff-ai-list');
+          d.tips.forEach(function (t) {
+            var card = el('div', 'eff-ai-item');
+            var meta = el('div', 'eff-ai-item-meta');
+            var imp = String(t.impact || 'Medium');
+            var badgeCls = imp.toLowerCase().indexOf('high') >= 0 ? 'badge-pink' : (imp.toLowerCase().indexOf('quick') >= 0 ? 'badge-yellow' : 'badge-blue');
+            meta.append(el('span', 'badge ' + badgeCls, imp));
+            meta.append(el('span', 'eff-ai-sec', t.section || 'General'));
+            card.append(meta);
+            card.append(el('div', 'eff-ai-text', t.tip || ''));
+            list.append(card);
+          });
+          effTipsOut.append(list);
+          if (window.showToast) window.showToast(isLive ? 'Gemini AI suggestions ready!' : 'Smart resume tips ready!', 'success');
+        })
+        .catch(function () {
+          effTipsOut.replaceChildren(el('div', 'hint', 'Network error while requesting AI suggestions. Please try again.'));
+        })
+        .finally(function () {
+          effTipsBtn.disabled = false;
+          effTipsBtn.setAttribute('aria-busy', 'false');
+          effTipsBtn.textContent = origLabel;
+        });
+    });
+  }
+
   /* --- Boot: Restore Saved User Draft or Start Clean Blank (Sample only on button click) --- */
   var restored = null;
   try {

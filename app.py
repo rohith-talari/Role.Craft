@@ -1220,6 +1220,138 @@ def api_ai_career_coach():
     return jsonify(res)
 
 
+@app.route("/api/ai/effectiveness-tips", methods=["POST"])
+def api_ai_effectiveness_tips():
+    """Return accurate, optimistic, draft-specific Gemini AI tips for the Builder's Effectiveness panel."""
+    rl = _ai_rate_limit_guard("effectiveness-tips")
+    if rl:
+        return rl
+    uid = _current_user_id()
+    payload = request.get_json(silent=True) or {}
+    ctx = _build_resume_context(payload)
+    analysis = ctx["analysis"]
+    raw_jd = str(payload.get("job_description") or "").strip()
+    skills_list = ctx["skills_list"]
+    exp_count = len(ctx["experience_items"])
+    proj_count = len(ctx["project_items"])
+    edu_count = len(ctx["education_items"])
+    sum_wc = len(ctx["summary"].split())
+
+    draft_snapshot = {
+        "has_name": bool(ctx["name"]),
+        "title": ctx["title"],
+        "has_contact": bool(ctx["email"] and ctx["phone"]),
+        "has_links": bool(ctx["linkedin"] or ctx["portfolio"]),
+        "summary_words": sum_wc,
+        "summary_excerpt": ctx["summary"][:450],
+        "skills": skills_list[:25],
+        "experience_count": exp_count,
+        "experience_preview": [
+            {"role": e.get("role", ""), "company": e.get("company", ""), "dates": e.get("dates", ""), "highlights": e.get("highlights", "")[:220]}
+            for e in ctx["experience_items"][:3]
+        ],
+        "projects_count": proj_count,
+        "projects_preview": [
+            {"name": pr.get("name", ""), "tech": pr.get("tech", ""), "highlights": pr.get("highlights", "")[:220]}
+            for pr in ctx["project_items"][:3]
+        ],
+        "education_count": edu_count,
+        "certifications_count": len(ctx["certifications"]),
+        "template": ctx["template_key"],
+        "score": analysis.get("score", 0),
+        "label": analysis.get("label", ""),
+        "jd_matched": (analysis.get("jd_match") or {}).get("matched", [])[:12],
+        "jd_missing": (analysis.get("jd_match") or {}).get("missing", [])[:10],
+    }
+
+    if AIProviderService.status()["configured"]:
+        sys_prompt = (
+            "You are RoleCraft AI Resume Advisor — accurate, specific, warm, and encouraging. "
+            "Inspect ONLY the real resume draft snapshot and optional target JD excerpt below. "
+            "NEVER fabricate skills, employers, certifications, or fake numbers. "
+            "Point out exact, practical improvements tailored to THIS draft's current state "
+            "(e.g. if draft is nearly blank, warmly guide the first 3 sections to fill first; "
+            "if draft is populated, give razor-sharp content, keyword, and phrasing tips). "
+            "Return STRICT JSON only:\n"
+            "{\n"
+            "  \"headline\": \"Encouraging 1-sentence summary of the draft right now\",\n"
+            "  \"quick_win\": \"Single fastest 30-second edit to improve the score\",\n"
+            "  \"tips\": [\n"
+            "    {\"section\": \"Identity|Summary|Skills|Projects|Experience|Education|Formatting|JD Match\", \"impact\": \"High|Quick Win|Medium\", \"tip\": \"Concrete accurate action\"}\n"
+            "  ]\n"
+            "}"
+        )
+        user_prompt = f"DRAFT_SNAPSHOT:\n{json.dumps(draft_snapshot)}\n"
+        if raw_jd:
+            user_prompt += f"\nTARGET_JD_EXCERPT:\n{raw_jd[:2000]}"
+
+        ai_data, meta = AIProviderService.complete_json(
+            sys_prompt,
+            user_prompt,
+            validator=lambda d: isinstance(d.get("headline"), str) and isinstance(d.get("tips"), list) and len(d["tips"]) >= 1,
+            user_id=uid,
+            endpoint="/api/ai/effectiveness-tips",
+            timeout=20,
+        )
+        if ai_data and meta.get("used_ai"):
+            clean_tips = []
+            for t in (ai_data.get("tips") or [])[:5]:
+                if not isinstance(t, dict) or not str(t.get("tip") or "").strip():
+                    continue
+                clean_tips.append({
+                    "section": str(t.get("section") or "General").strip()[:28],
+                    "impact": str(t.get("impact") or "Medium").strip()[:16],
+                    "tip": str(t["tip"]).strip()[:240],
+                })
+            if clean_tips:
+                return jsonify({
+                    "headline": str(ai_data["headline"]).strip()[:220],
+                    "quick_win": str(ai_data.get("quick_win") or "").strip()[:220],
+                    "tips": clean_tips,
+                    "score": analysis.get("score", 0),
+                    "mode": f"ai:{meta['provider']}",
+                    "model": meta.get("model"),
+                })
+
+    # Smart, accurate local fallback tailored directly to what is actually present/missing
+    local_tips = []
+    if not (ctx["name"] and ctx["email"] and ctx["phone"]):
+        local_tips.append({"section": "Identity", "impact": "Quick Win", "tip": "Add your full name, email, and phone number in section 02 so recruiters can reach you instantly."})
+    if sum_wc < 20:
+        local_tips.append({"section": "Summary", "impact": "High", "tip": f"Write a crisp 35–65 word pitch (currently {sum_wc} words) naming your target role and top 3 real strengths."})
+    elif sum_wc > 95:
+        local_tips.append({"section": "Summary", "impact": "Quick Win", "tip": f"Trim your summary slightly from {sum_wc} to 50–80 words so it reads effortlessly in 5 seconds."})
+    if len(skills_list) < 6:
+        local_tips.append({"section": "Skills", "impact": "High", "tip": f"List 8–14 core skills you truly know (currently {len(skills_list)}) so ATS keyword checks spot your real range."})
+    if proj_count < 2:
+        local_tips.append({"section": "Projects", "impact": "High", "tip": "Add 2+ projects detailing what you built, the tools you used, and a real outcome or challenge solved."})
+    if not exp_count and proj_count == 0:
+        local_tips.append({"section": "Experience", "impact": "Medium", "tip": "Add internships, hackathons, or academic projects with consistent dates (e.g. '2024 - 2025')."})
+    if not raw_jd:
+        local_tips.append({"section": "JD Match", "impact": "Quick Win", "tip": "Paste a target Job Description in section 09 to unlock exact keyword alignment and tailored tips."})
+    elif (analysis.get("jd_match") or {}).get("missing"):
+        miss = analysis["jd_match"]["missing"][:4]
+        local_tips.append({"section": "JD Match", "impact": "High", "tip": f"If you genuinely know {', '.join(miss)}, weave them into your Skills or matching project bullets."})
+
+    if not local_tips:
+        local_tips.append({"section": "Formatting", "impact": "Quick Win", "tip": "Your draft looks super strong! Open Full Preview to double-check spacing before exporting your A4 PDF."})
+
+    score_now = analysis.get("score", 0)
+    headline = (
+        "You're off to a fresh start — filling Identity, Summary, and Skills will jump your score fast!"
+        if score_now < 20
+        else ("Great progress! A few targeted tweaks will make this resume stand out clearly." if score_now < 75 else "Strong, clean draft — polish one or two JD highlights and you're ready to ship!")
+    )
+    return jsonify({
+        "headline": headline,
+        "quick_win": local_tips[0]["tip"],
+        "tips": local_tips[:5],
+        "score": score_now,
+        "mode": "deterministic",
+        "model": "local-smart-advisor",
+    })
+
+
 # ============================================================
 # RESUME AUDIT & ATS INTELLIGENCE MODULE
 # ============================================================

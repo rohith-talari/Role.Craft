@@ -117,5 +117,5 @@ class CareerCoachService:
             "action_steps": steps[:5],
             "mode": "deterministic",
             "model": "local-rule-engine",
-            "note": "Configure OPENAI_API_KEY or GEMINI_API_KEY for conversational LLM coaching.",
+            "note": "Set GEMINI_API_KEY (or OPENAI_API_KEY) on the server for conversational LLM coaching.",
         }

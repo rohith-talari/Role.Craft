@@ -26,7 +26,7 @@
   <div class="container container-wide" style="display:flex; flex-direction:column; gap:1.25rem;">
     {% if not ai_status.configured %}
     <div class="nb-alert nb-alert-warn">
-      <strong>Transparent Engine Mode:</strong> Neither <code>OPENAI_API_KEY</code> nor <code>GEMINI_API_KEY</code> is configured on this server. Deterministic skill extraction, fact validation, lexical-cosine ATS scoring, and grounded coaching are active. Add an API key in server environment variables to enable live LLM rewriting and dense embeddings.
+      <strong>Transparent Engine Mode:</strong> <code>GEMINI_API_KEY</code> is not configured on this environment yet. Deterministic skill extraction, fact validation, lexical-cosine ATS scoring, and grounded coaching are active. Add <code>GEMINI_API_KEY</code> (or <code>OPENAI_API_KEY</code>) in Vercel environment variables to enable live LLM rewriting and dense embeddings.
     </div>
     {% endif %}
 

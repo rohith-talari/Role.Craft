@@ -27,7 +27,17 @@ _DEFAULT_RATE_WINDOW = 60.0
 _OPENAI_DEFAULT_MODEL = "gpt-4o-mini"
 _OPENAI_EMBED_MODEL = "text-embedding-3-small"
 _GEMINI_DEFAULT_MODEL = "gemini-2.5-flash"
-_GEMINI_EMBED_MODEL = "text-embedding-004"
+_GEMINI_FALLBACK_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash")
+_GEMINI_EMBED_MODEL = "gemini-embedding-001"
+
+
+def _get_gemini_api_key():
+    """Return configured Gemini API key checking common Vercel env var names."""
+    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GEMINI_API_KEY", "GEMINI_KEY"):
+        val = (os.environ.get(name) or "").strip()
+        if val:
+            return val
+    return ""
 
 
 def _preferred_provider():
@@ -38,10 +48,10 @@ def _preferred_provider():
 
 
 def get_ai_status():
-    """Return safe, key-free status describing the active AI provider."""
+    """Return safe, key-free status describing the active AI provider (Gemini-first when configured)."""
     pref = _preferred_provider()
+    has_gemini = bool(_get_gemini_api_key())
     has_openai = bool((os.environ.get("OPENAI_API_KEY") or "").strip())
-    has_gemini = bool((os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip())
 
     def _openai_info():
         return {
@@ -59,14 +69,14 @@ def get_ai_status():
             "embeddings_available": True,
         }
 
-    if pref == "openai" and has_openai:
-        return _openai_info()
     if pref == "gemini" and has_gemini:
         return _gemini_info()
-    if has_openai:
+    if pref == "openai" and has_openai:
         return _openai_info()
     if has_gemini:
         return _gemini_info()
+    if has_openai:
+        return _openai_info()
     return {
         "configured": False,
         "provider": "deterministic",
@@ -151,9 +161,10 @@ def _extract_json_object(raw_text):
 
 
 def _call_gemini(system_prompt, user_prompt, timeout=20, json_mode=True):
-    api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
-    model = (os.environ.get("GEMINI_MODEL") or _GEMINI_DEFAULT_MODEL).strip()
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    api_key = _get_gemini_api_key()
+    explicit_model = (os.environ.get("GEMINI_MODEL") or "").strip()
+    candidates_models = [explicit_model] if explicit_model else list(_GEMINI_FALLBACK_MODELS)
+    headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
     gen_cfg = {"temperature": 0.2}
     if json_mode:
         gen_cfg["responseMimeType"] = "application/json"
@@ -162,14 +173,31 @@ def _call_gemini(system_prompt, user_prompt, timeout=20, json_mode=True):
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
         "generationConfig": gen_cfg,
     }
-    resp = requests.post(url, params={"key": api_key}, json=payload, timeout=timeout)
-    resp.raise_for_status()
+
+    last_exc = None
+    resp = None
+    for model in candidates_models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        try:
+            resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
+            resp.raise_for_status()
+            break
+        except requests.HTTPError as exc:
+            code = getattr(getattr(exc, "response", None), "status_code", None)
+            last_exc = exc
+            if code == 404 and model != candidates_models[-1]:
+                continue  # Try next supported Gemini Flash model
+            raise
+    if resp is None:
+        raise last_exc or ValueError("Gemini request failed")
+
     data = resp.json()
     candidates = data.get("candidates") or []
     if not candidates:
         raise ValueError("Empty Gemini response candidates")
     parts = (candidates[0].get("content") or {}).get("parts") or []
-    text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
+    # Skip Gemini 2.5 thinking parts so internal reasoning never breaks JSON parsing
+    text = "".join(p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought"))
     usage = data.get("usageMetadata") or {}
     return text, int(usage.get("promptTokenCount") or 0), int(usage.get("candidatesTokenCount") or 0)
 
@@ -285,8 +313,9 @@ def embed_texts(texts, timeout=15):
             items = sorted(resp.json().get("data") or [], key=lambda x: x.get("index", 0))
             return [it["embedding"] for it in items if isinstance(it.get("embedding"), list)]
         if status["provider"] == "gemini":
-            api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
+            api_key = _get_gemini_api_key()
             model = (os.environ.get("GEMINI_EMBED_MODEL") or _GEMINI_EMBED_MODEL).strip()
+            headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:batchEmbedContents"
             payload = {
                 "requests": [
@@ -294,7 +323,7 @@ def embed_texts(texts, timeout=15):
                     for t in clean_texts
                 ]
             }
-            resp = requests.post(url, params={"key": api_key}, json=payload, timeout=timeout)
+            resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
             resp.raise_for_status()
             embs = resp.json().get("embeddings") or []
             return [e["values"] for e in embs if isinstance(e.get("values"), list)]

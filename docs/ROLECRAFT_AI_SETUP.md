@@ -8,16 +8,16 @@ Configure these in `.env.local` for local runs (gitignored) and in **Vercel → 
 
 | Variable | Required | Description |
 |---|---|---|
-| `AI_PROVIDER` | Optional | `openai` or `gemini`. Auto-detects if omitted. |
-| `OPENAI_API_KEY` | Optional | Enables live OpenAI structured JSON rewriting and dense embeddings. |
+| `GEMINI_API_KEY` | **Primary (Vercel)** | Enables live Google Gemini structured JSON rewriting and dense embeddings. Also detects `GOOGLE_API_KEY`, `GOOGLE_GEMINI_API_KEY`, and `GEMINI_KEY` automatically. |
+| `GEMINI_MODEL` | Optional | Defaults to `gemini-2.5-flash` (with automatic `gemini-2.0-flash` fallback on HTTP 404). |
+| `GEMINI_EMBED_MODEL` | Optional | Defaults to `gemini-embedding-001`. |
+| `AI_PROVIDER` | Optional | `gemini` or `openai`. Defaults to **Gemini-first** auto-detection when a Gemini key is set. |
+| `OPENAI_API_KEY` | Optional | Optional alternative provider for structured JSON rewriting and embeddings. |
 | `OPENAI_MODEL` | Optional | Defaults to `gpt-4o-mini`. Verify model availability for your key. |
 | `OPENAI_EMBED_MODEL` | Optional | Defaults to `text-embedding-3-small`. |
-| `GEMINI_API_KEY` | Optional | Enables live Google Gemini structured JSON rewriting and dense embeddings. |
-| `GEMINI_MODEL` | Optional | Defaults to `gemini-2.5-flash`. |
-| `GEMINI_EMBED_MODEL` | Optional | Defaults to `text-embedding-004`. |
 | `AI_RATE_LIMIT_PER_MIN` | Optional | Per-user/IP sliding-window limit per AI endpoint (default: `30`). |
 
-> If neither `OPENAI_API_KEY` nor `GEMINI_API_KEY` is set, RoleCraft runs cleanly in `deterministic` mode using local rule extraction, lexical-cosine similarity, and `ResumeFactValidator`.
+> If neither `GEMINI_API_KEY` nor `OPENAI_API_KEY` is set, RoleCraft runs cleanly in `deterministic` mode using local rule extraction, lexical-cosine similarity, and `ResumeFactValidator`.
 
 ### Core Infrastructure Variables
 

@@ -3337,22 +3337,28 @@ main,
   margin-bottom: 0.75rem;
 }
 .studio-wrap .ai-msg {
-  padding: 0.65rem 0.85rem;
+  padding: 0.7rem 0.95rem;
   border: var(--studio-border);
-  line-height: 1.5;
-  font-size: 0.92rem;
+  line-height: 1.55;
+  font-size: 0.94rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
 .studio-wrap .ai-msg-user {
   align-self: flex-end;
   max-width: 85%;
   background: var(--yellow-light);
-  color: #111118;
+  color: var(--text);
+  border-color: var(--yellow);
+  border-left: 4px solid var(--yellow);
+  font-weight: 500;
 }
 .studio-wrap .ai-msg-coach {
   align-self: flex-start;
   max-width: 92%;
   background: var(--studio-card-bg);
   color: var(--text);
+  border-left: 4px solid var(--purple);
 }
 .studio-wrap .ai-dim-row {
   margin-bottom: 0.7rem;

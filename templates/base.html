@@ -8,28 +8,26 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Rolecraft">
-  <meta name="color-scheme" content="dark light">
+  <meta name="color-scheme" content="light dark">
   <script>
     (function () {
       try {
         var saved = localStorage.getItem('color-scheme');
-        var theme = (saved === 'light' || saved === 'dark') ? saved : 'dark';
-        document.querySelector('meta[name="color-scheme"]').content = theme;
-        document.documentElement.setAttribute('data-theme', theme);
-      } catch (e) {
-        document.documentElement.setAttribute('data-theme', 'dark');
-      }
+        if (saved === 'dark' || saved === 'light') {
+          document.querySelector('meta[name="color-scheme"]').content = saved;
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
     })();
   </script>
   <title>{% block title %}Rolecraft — Dynamic Resume Generator{% endblock %}</title>
   <meta name="description" content="Rolecraft — Dynamic Resume Generator with live A4 preview, ATS effectiveness scoring, JD keyword matching, and crisp PDF/DOCX export.">
-  <meta name="theme-color" content="#111116">
+  <meta name="theme-color" content="#FFD23F">
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Space+Grotesk:wght@500;700&family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='neubrutalism.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='rolecraft_pro.css') }}">
   {% block head %}{% endblock %}
 </head>
 <body>

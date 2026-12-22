@@ -41,6 +41,7 @@
       </a>
       <ul class="nav-links" id="nav-links" role="list">
         <li><a href="{{ url_for('index') }}" {% if request.path == '/' and request.method == 'GET' %}class="active"{% endif %}>Builder</a></li>
+        <li><a href="{{ url_for('ai_studio_page') }}" {% if request.path == '/ai-studio' %}class="active"{% endif %}>AI Studio</a></li>
         <li><a href="{{ url_for('resume_audit_page') }}" {% if request.path == '/resume-audit' %}class="active"{% endif %}>Resume Audit</a></li>
         <li><a href="{{ url_for('career_hub_page') }}" {% if request.path == '/career-hub' %}class="active"{% endif %}>Career Hub</a></li>
         <li><a href="{{ url_for('pricing_page') }}" {% if request.path == '/pricing' %}class="active"{% endif %}>Plans</a></li>

@@ -3212,3 +3212,110 @@ summary,
   line-height: var(--rp-lh, 1.42);
 }
 
+/* --- AI Resume Studio (scoped to .studio-wrap) --- */
+.studio-wrap .ai-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+}
+.studio-wrap .ai-weights-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+@media (max-width: 768px) {
+  .studio-wrap .ai-weights-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .studio-wrap .ai-weights-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.studio-wrap .ai-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-top: 0.75rem;
+}
+@media (max-width: 768px) {
+  .studio-wrap .ai-compare-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.studio-wrap .ai-subcard {
+  background: var(--studio-card-sub);
+  border: var(--studio-border);
+  padding: 0.85rem 1rem;
+}
+.studio-wrap .ai-coach-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 0.75rem;
+  background: var(--studio-card-sub);
+  border: var(--studio-border);
+  margin-bottom: 0.75rem;
+}
+.studio-wrap .ai-msg {
+  padding: 0.65rem 0.85rem;
+  border: var(--studio-border);
+  line-height: 1.5;
+  font-size: 0.92rem;
+}
+.studio-wrap .ai-msg-user {
+  align-self: flex-end;
+  max-width: 85%;
+  background: var(--yellow-light);
+  color: #111118;
+}
+.studio-wrap .ai-msg-coach {
+  align-self: flex-start;
+  max-width: 92%;
+  background: var(--studio-card-bg);
+  color: var(--text);
+}
+.studio-wrap .ai-dim-row {
+  margin-bottom: 0.7rem;
+}
+.studio-wrap .ai-dim-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.86rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+.studio-wrap .ai-evidence-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+}
+.studio-wrap .ai-evidence-item {
+  font-size: 0.84rem;
+  padding: 0.45rem 0.65rem;
+  background: var(--studio-card-sub);
+  border-left: 4px solid var(--green);
+}
+.studio-wrap .ai-version-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.8rem 0.95rem;
+  background: var(--studio-card-sub);
+  border: var(--studio-border);
+  margin-bottom: 0.55rem;
+}
+.studio-wrap .ai-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+

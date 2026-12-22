@@ -1,15 +1,16 @@
 import json
 import os
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from flask import Flask, g, jsonify, make_response, redirect, render_template, request, session
 
-from db import get_storage_status, init_db
+from db import get_connection, get_storage_status, init_db
 from skills_extractor import analyze_resume, parse_skills_list
 from job_fetcher import fetch_jobs_simple, match_jobs_to_user
 from job_finder import find_jobs
 
 from services.ai_client import get_ai_status
+from services.ai_provider_service import AIProviderService
 from services.candidate_profile_service import CandidateProfileService
 from services.job_description_service import JDValidationError, JobDescriptionService
 from services.jd_parsing_service import JDParsingService
@@ -29,6 +30,14 @@ from services.admin_analytics_service import AdminAnalyticsService
 from services.object_storage_service import ObjectStorageService
 from services.resume_truth_service import ResumeTruthService
 from services.project_enhancement_service import ProjectEnhancementService
+from services.resume_fact_validator import ResumeFactValidator
+from services.semantic_matching_service import (
+    DEFAULT_WEIGHTS,
+    VALID_STAGES,
+    SemanticMatchingService,
+)
+from services.resume_rewriter_service import ResumeRewriterService
+from services.career_coach_service import CareerCoachService
 from services.career_intelligence_service import (
     RecruiterPerspectiveService,
     LinkedInOptimizerService,
@@ -670,6 +679,508 @@ def api_version_detail(version_id):
     if not deleted:
         return jsonify({"error": "Version not found"}), 404
     return jsonify({"deleted": True, "id": version_id})
+
+
+# ============================================================
+# ROLE.CRAFT AI 2.0 — AI RESUME STUDIO & REST API
+# ============================================================
+
+def _ai_rate_limit_guard(endpoint_name):
+    """Return a 429 JSON response when the caller exceeds the sliding-window rate limit."""
+    uid = _current_user_id()
+    client_ip = (request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote_addr or "anon")
+    bucket = f"u:{uid}:{endpoint_name}" if uid else f"ip:{client_ip}:{endpoint_name}"
+    allowed, retry_after = AIProviderService.check_rate(bucket)
+    if not allowed:
+        resp = jsonify({
+            "error": f"Rate limit exceeded for {endpoint_name}. Please retry in {retry_after}s.",
+            "retry_after": retry_after,
+        })
+        resp.status_code = 429
+        resp.headers["Retry-After"] = str(retry_after)
+        return resp
+    return None
+
+
+def _persist_job_analysis(user_id, jd_id, company, target_role, analysis_obj, mode="deterministic"):
+    try:
+        init_db()
+        now = datetime.now(timezone.utc).isoformat()
+        with get_connection() as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO job_analyses (user_id, jd_id, company, target_role, analysis_json, mode, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    int(user_id) if user_id else None,
+                    int(jd_id) if jd_id else None,
+                    str(company or "")[:120],
+                    str(target_role or "")[:120],
+                    json.dumps(analysis_obj or {}),
+                    str(mode or "deterministic")[:40],
+                    now,
+                ),
+            )
+            conn.commit()
+            return cur.lastrowid
+    except Exception:
+        return None
+
+
+def _persist_ats_analysis(user_id, resume_version_id, jd_id, career_stage, report):
+    try:
+        init_db()
+        now = datetime.now(timezone.utc).isoformat()
+        with get_connection() as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO ats_analyses (
+                    user_id, resume_version_id, jd_id, career_stage,
+                    overall_score, weights_json, report_json, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    int(user_id) if user_id else None,
+                    int(resume_version_id) if resume_version_id else None,
+                    int(jd_id) if jd_id else None,
+                    str(career_stage or "fresher")[:30],
+                    float((report or {}).get("overall_score") or 0),
+                    json.dumps((report or {}).get("weights") or {}),
+                    json.dumps(report or {}),
+                    now,
+                ),
+            )
+            conn.commit()
+            return cur.lastrowid
+    except Exception:
+        return None
+
+
+@app.route("/ai-studio", methods=["GET"])
+def ai_studio_page():
+    """AI Resume Studio integrating JD Analyzer, Rewriter, Semantic ATS, Versions & Coach."""
+    uid = _current_user_id()
+    return render_template(
+        "ai_studio.html",
+        ai_status=AIProviderService.status(),
+        saved_versions=ResumeVersionService.list_versions(limit=50, user_id=uid),
+        saved_jds=JobDescriptionService.list_recent(limit=25),
+        has_master=CandidateProfileService.get_master_profile(user_id=uid) is not None,
+        valid_stages=VALID_STAGES,
+        default_weights=DEFAULT_WEIGHTS,
+        storage_status=get_storage_status(),
+    )
+
+
+@app.route("/api/ai/usage", methods=["GET"])
+def api_ai_usage():
+    """Return authenticated user's metadata-only AI usage summary (never exposes text or other users)."""
+    user = _current_user()
+    if not user:
+        return jsonify({"error": "Authentication required."}), 401
+    return jsonify(AIProviderService.get_usage_summary(user_id=user["id"]))
+
+
+@app.route("/api/ai/analyze-job", methods=["POST"])
+def api_ai_analyze_job():
+    rl = _ai_rate_limit_guard("analyze-job")
+    if rl:
+        return rl
+    uid = _current_user_id()
+    allowed, info = EntitlementService.check_entitlement(uid, "jd_analyses")
+    if not allowed:
+        return _upgrade_required_response(info)
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    raw_jd = payload.get("job_description") or payload.get("jd_text") or ""
+    company_override = str(payload.get("company") or "").strip()[:120]
+    role_override = str(payload.get("target_role") or payload.get("job_title") or "").strip()[:120]
+    career_stage = str(payload.get("career_stage") or "fresher").strip().lower()
+    if career_stage not in VALID_STAGES:
+        career_stage = "fresher"
+    use_ai = bool(payload.get("use_ai", True))
+
+    try:
+        jd_record = JobDescriptionService.analyze_and_save(raw_jd, save=True, use_ai=use_ai)
+    except JDValidationError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    EntitlementService.record_usage(uid, "jd_analyses")
+
+    parsed_jd = dict(jd_record["parsed"] or {})
+    if company_override:
+        parsed_jd["company"] = company_override
+    if role_override:
+        parsed_jd["job_title"] = role_override
+
+    profile_data = payload.get("profile") if isinstance(payload.get("profile"), dict) else payload
+    profile = _resolve_profile(profile_data)
+    semantic_report = SemanticMatchingService.analyze(
+        profile,
+        raw_jd,
+        parsed_jd=parsed_jd,
+        career_stage=career_stage,
+        use_embeddings=use_ai,
+    )
+    match_report = SkillMatchingService.match(profile, parsed_jd)
+    mode = parsed_jd.get("analysis_mode") or (f"ai:{AIProviderService.status()['provider']}" if AIProviderService.status()["configured"] and use_ai else "deterministic")
+    analysis_id = _persist_job_analysis(
+        uid,
+        jd_record["id"],
+        parsed_jd.get("company", ""),
+        parsed_jd.get("job_title", ""),
+        {
+            "parsed_jd": parsed_jd,
+            "skill_tiers": semantic_report["skill_tiers"],
+            "matched_skills": semantic_report["matched_skills"],
+            "missing_mandatory": semantic_report["missing_mandatory"],
+            "missing_preferred": semantic_report["missing_preferred"],
+            "career_stage": career_stage,
+        },
+        mode=mode,
+    )
+
+    return jsonify({
+        "analysis_id": analysis_id,
+        "jd_id": jd_record["id"],
+        "parsed_jd": parsed_jd,
+        "skill_tiers": semantic_report["skill_tiers"],
+        "skill_match": match_report,
+        "semantic_ats": semantic_report,
+        "truncated": jd_record["truncated"],
+        "mode": mode,
+        "ai_status": AIProviderService.status(),
+    })
+
+
+@app.route("/api/ai/optimize-resume", methods=["POST"])
+def api_ai_optimize_resume():
+    rl = _ai_rate_limit_guard("optimize-resume")
+    if rl:
+        return rl
+    uid = _current_user_id()
+    allowed, info = EntitlementService.check_entitlement(uid, "resume_generations")
+    if not allowed:
+        return _upgrade_required_response(info)
+
+    payload = request.get_json(silent=True) or request.form.to_dict()
+    raw_jd = payload.get("job_description") or payload.get("jd_text") or ""
+    career_stage = str(payload.get("career_stage") or "fresher").strip().lower()
+    if career_stage not in VALID_STAGES:
+        career_stage = "fresher"
+    use_ai = bool(payload.get("use_ai", True))
+
+    try:
+        jd_record = JobDescriptionService.analyze_and_save(raw_jd, save=True, use_ai=use_ai)
+    except JDValidationError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    EntitlementService.record_usage(uid, "resume_generations")
+
+    parsed_jd = dict(jd_record["parsed"] or {})
+    if payload.get("company"):
+        parsed_jd["company"] = str(payload["company"]).strip()[:120]
+    if payload.get("target_role"):
+        parsed_jd["job_title"] = str(payload["target_role"]).strip()[:120]
+
+    profile_data = payload.get("profile") if isinstance(payload.get("profile"), dict) else payload
+    profile = _resolve_profile(profile_data)
+
+    before_match = SkillMatchingService.match(profile, parsed_jd)
+    before_sem = SemanticMatchingService.analyze(profile, raw_jd, parsed_jd=parsed_jd, career_stage=career_stage, use_embeddings=False)
+    opt_result = ResumeOptimizationService.optimize(profile, parsed_jd, before_match, use_ai=use_ai)
+    opt_profile = opt_result["optimized_profile"]
+
+    fact_validation = ResumeFactValidator.validate_resume(profile, opt_profile)
+    after_match = SkillMatchingService.match(opt_profile, parsed_jd)
+    after_sem = SemanticMatchingService.analyze(opt_profile, raw_jd, parsed_jd=parsed_jd, career_stage=career_stage, use_embeddings=False)
+    ats_before = ATSScoringService.evaluate(profile, parsed_jd=parsed_jd, match_report=before_match, template_key=profile.get("template", "executive"))
+    ats_after = ATSScoringService.evaluate(opt_profile, parsed_jd=parsed_jd, match_report=after_match, template_key=opt_profile.get("template", "executive"))
+
+    try:
+        init_db()
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO resume_optimizations (
+                    user_id, resume_version_id, jd_id, section,
+                    before_json, after_json, mode, blocked_count, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    int(uid) if uid else None,
+                    None,
+                    jd_record["id"],
+                    "full_resume",
+                    json.dumps({"summary": profile.get("summary", ""), "skills_count": len(profile.get("skills") or [])}),
+                    json.dumps({"summary": opt_profile.get("summary", ""), "skills_count": len(opt_profile.get("skills") or [])}),
+                    str(opt_result.get("mode") or "deterministic")[:40],
+                    int(fact_validation["blocked_count"]),
+                    datetime.now(timezone.utc).isoformat(),
+                ),
+            )
+            conn.commit()
+    except Exception:
+        pass
+
+    return jsonify({
+        "jd_id": jd_record["id"],
+        "parsed_jd": parsed_jd,
+        "optimized_profile": opt_profile,
+        "optimization_notes": opt_result["optimization_notes"],
+        "optimization_mode": opt_result["mode"],
+        "guardrail_blocks": opt_result["guardrail_blocks"],
+        "fact_validation": fact_validation,
+        "skill_match": after_match,
+        "ats_before": ats_before,
+        "ats_after": ats_after,
+        "semantic_before": before_sem,
+        "semantic_after": after_sem,
+        "ai_status": AIProviderService.status(),
+    })
+
+
+@app.route("/api/ai/rewrite-summary", methods=["POST"])
+def api_ai_rewrite_summary():
+    rl = _ai_rate_limit_guard("rewrite-summary")
+    if rl:
+        return rl
+    uid = _current_user_id()
+    allowed, info = EntitlementService.check_entitlement(uid, "resume_generations")
+    if not allowed:
+        return _upgrade_required_response(info)
+    payload = request.get_json(silent=True) or {}
+    profile = _resolve_profile(payload.get("profile") if isinstance(payload.get("profile"), dict) else payload)
+    res = ResumeRewriterService.rewrite_summary(
+        profile,
+        jd_text=payload.get("job_description") or payload.get("jd_text") or "",
+        target_role=payload.get("target_role") or "",
+        user_id=uid,
+        resume_version_id=payload.get("resume_version_id"),
+        jd_id=payload.get("jd_id"),
+    )
+    EntitlementService.record_usage(uid, "resume_generations")
+    return jsonify(res)
+
+
+@app.route("/api/ai/rewrite-experience", methods=["POST"])
+def api_ai_rewrite_experience():
+    rl = _ai_rate_limit_guard("rewrite-experience")
+    if rl:
+        return rl
+    uid = _current_user_id()
+    allowed, info = EntitlementService.check_entitlement(uid, "resume_generations")
+    if not allowed:
+        return _upgrade_required_response(info)
+    payload = request.get_json(silent=True) or {}
+    profile = _resolve_profile(payload.get("profile") if isinstance(payload.get("profile"), dict) else payload)
+    res = ResumeRewriterService.rewrite_experience(
+        profile,
+        jd_text=payload.get("job_description") or payload.get("jd_text") or "",
+        user_id=uid,
+        resume_version_id=payload.get("resume_version_id"),
+        jd_id=payload.get("jd_id"),
+    )
+    EntitlementService.record_usage(uid, "resume_generations")
+    return jsonify(res)
+
+
+@app.route("/api/ai/optimize-projects", methods=["POST"])
+def api_ai_optimize_projects():
+    rl = _ai_rate_limit_guard("optimize-projects")
+    if rl:
+        return rl
+    uid = _current_user_id()
+    allowed, info = EntitlementService.check_entitlement(uid, "project_enhancements")
+    if not allowed:
+        return _upgrade_required_response(info)
+    payload = request.get_json(silent=True) or {}
+    profile = _resolve_profile(payload.get("profile") if isinstance(payload.get("profile"), dict) else payload)
+    res = ResumeRewriterService.optimize_projects(
+        profile,
+        jd_text=payload.get("job_description") or payload.get("jd_text") or "",
+        target_role=payload.get("target_role") or "",
+        user_id=uid,
+        resume_version_id=payload.get("resume_version_id"),
+        jd_id=payload.get("jd_id"),
+    )
+    EntitlementService.record_usage(uid, "project_enhancements")
+    return jsonify(res)
+
+
+@app.route("/api/ai/optimize-skills", methods=["POST"])
+def api_ai_optimize_skills():
+    rl = _ai_rate_limit_guard("optimize-skills")
+    if rl:
+        return rl
+    uid = _current_user_id()
+    payload = request.get_json(silent=True) or {}
+    profile = _resolve_profile(payload.get("profile") if isinstance(payload.get("profile"), dict) else payload)
+    res = ResumeRewriterService.optimize_skills(
+        profile,
+        jd_text=payload.get("job_description") or payload.get("jd_text") or "",
+        user_id=uid,
+        resume_version_id=payload.get("resume_version_id"),
+        jd_id=payload.get("jd_id"),
+    )
+    return jsonify(res)
+
+
+@app.route("/api/ai/ats-analysis", methods=["POST"])
+def api_ai_ats_analysis():
+    rl = _ai_rate_limit_guard("ats-analysis")
+    if rl:
+        return rl
+    uid = _current_user_id()
+    payload = request.get_json(silent=True) or {}
+    raw_jd = str(payload.get("job_description") or payload.get("jd_text") or "").strip()
+    career_stage = str(payload.get("career_stage") or "fresher").strip().lower()
+    if career_stage not in VALID_STAGES:
+        career_stage = "fresher"
+    custom_weights = payload.get("weights") if isinstance(payload.get("weights"), dict) else None
+    ver_id = payload.get("resume_version_id")
+    profile = None
+    if ver_id:
+        ver = ResumeVersionService.get_version(int(ver_id), user_id=uid)
+        if not ver:
+            return jsonify({"error": "Resume version not found."}), 404
+        profile = ver["content"]
+    if profile is None:
+        profile = _resolve_profile(payload.get("profile") if isinstance(payload.get("profile"), dict) else payload)
+
+    parsed_jd = JDParsingService.parse(raw_jd, use_ai=False) if len(raw_jd) >= 15 else None
+    report = SemanticMatchingService.analyze(
+        profile,
+        raw_jd,
+        parsed_jd=parsed_jd,
+        custom_weights=custom_weights,
+        career_stage=career_stage,
+        use_embeddings=bool(payload.get("use_embeddings", True)),
+    )
+    analysis_id = _persist_ats_analysis(uid, ver_id, payload.get("jd_id"), career_stage, report)
+    report["analysis_id"] = analysis_id
+    return jsonify(report)
+
+
+@app.route("/api/ai/generate-version", methods=["POST"])
+def api_ai_generate_version():
+    rl = _ai_rate_limit_guard("generate-version")
+    if rl:
+        return rl
+    uid = _current_user_id()
+    allowed, info = EntitlementService.check_entitlement(uid, "resume_generations")
+    if not allowed:
+        return _upgrade_required_response(info)
+    s_ok, s_info = EntitlementService.check_entitlement(uid, "saved_resumes")
+    if not s_ok:
+        return _upgrade_required_response(s_info)
+
+    payload = request.get_json(silent=True) or {}
+    raw_jd = str(payload.get("job_description") or payload.get("jd_text") or "").strip()
+    target_role = str(payload.get("target_role") or payload.get("target_job_title") or "").strip()[:120]
+    company = str(payload.get("company") or "").strip()[:100]
+    version_name = str(payload.get("version_name") or "").strip()[:120]
+    career_stage = str(payload.get("career_stage") or "fresher").strip().lower()
+    use_ai = bool(payload.get("use_ai", True))
+
+    profile_data = payload.get("profile") if isinstance(payload.get("profile"), dict) else payload
+    profile = _resolve_profile(profile_data)
+
+    jd_id = None
+    if len(raw_jd) >= 20:
+        try:
+            jd_record = JobDescriptionService.analyze_and_save(raw_jd, save=True, use_ai=use_ai)
+            jd_id = jd_record["id"]
+            parsed_jd = dict(jd_record["parsed"] or {})
+        except JDValidationError as exc:
+            return jsonify({"error": str(exc)}), 400
+    else:
+        parsed_jd = {"job_title": target_role or profile.get("title") or "Target Role", "company": company}
+
+    if company:
+        parsed_jd["company"] = company
+    if target_role:
+        parsed_jd["job_title"] = target_role
+
+    if isinstance(payload.get("content"), dict):
+        opt_profile = CandidateProfileService.normalize_profile(payload["content"])
+        opt_mode = "manual_edited"
+        opt_notes = ["Saved user-reviewed resume version from AI Resume Studio."]
+    else:
+        before_match = SkillMatchingService.match(profile, parsed_jd)
+        opt_result = ResumeOptimizationService.optimize(profile, parsed_jd, before_match, use_ai=use_ai)
+        opt_profile = opt_result["optimized_profile"]
+        opt_mode = opt_result["mode"]
+        opt_notes = opt_result["optimization_notes"]
+
+    fact_validation = ResumeFactValidator.validate_resume(profile, opt_profile)
+    match_report = SkillMatchingService.match(opt_profile, parsed_jd)
+    ats_report = ATSScoringService.evaluate(
+        opt_profile,
+        parsed_jd=parsed_jd,
+        match_report=match_report,
+        template_key=payload.get("template_key") or opt_profile.get("template", "executive"),
+    )
+    sem_report = SemanticMatchingService.analyze(opt_profile, raw_jd, parsed_jd=parsed_jd, career_stage=career_stage, use_embeddings=False)
+    ats_report["semantic_score"] = sem_report["overall_score"]
+
+    EntitlementService.record_usage(uid, "resume_generations")
+    version = ResumeVersionService.create_version(
+        version_name=version_name or f"{parsed_jd.get('job_title') or 'Tailored'} Resume",
+        content=opt_profile,
+        target_job_title=parsed_jd.get("job_title", target_role),
+        company=parsed_jd.get("company", company),
+        jd_id=jd_id,
+        jd_text=raw_jd,
+        template_key=payload.get("template_key") or opt_profile.get("template", "executive"),
+        accent_key=payload.get("accent_key") or opt_profile.get("accent", "yellow"),
+        skill_match=match_report,
+        ats_report=ats_report,
+        optimization_mode=opt_mode,
+        user_id=uid,
+    )
+    return jsonify({
+        "version": version,
+        "fact_validation": fact_validation,
+        "optimization_notes": opt_notes,
+        "semantic_ats": sem_report,
+    }), 201
+
+
+@app.route("/api/resume-versions", methods=["GET", "POST"])
+def api_resume_versions_collection():
+    """RESTful collection endpoint aliasing /api/versions for RoleCraft AI 2.0 contracts."""
+    return api_versions()
+
+
+@app.route("/api/resume-versions/<int:version_id>", methods=["GET", "PUT", "DELETE"])
+def api_resume_versions_item(version_id):
+    """RESTful item endpoint aliasing /api/versions/<id> with strict user ownership checks."""
+    return api_version_detail(version_id)
+
+
+@app.route("/api/ai/career-coach", methods=["POST"])
+def api_ai_career_coach():
+    rl = _ai_rate_limit_guard("career-coach")
+    if rl:
+        return rl
+    uid = _current_user_id()
+    payload = request.get_json(silent=True) or {}
+    profile = _resolve_profile(payload.get("profile") if isinstance(payload.get("profile"), dict) else payload)
+    try:
+        res = CareerCoachService.respond(
+            question=payload.get("question") or payload.get("message") or "",
+            profile=profile,
+            jd_text=payload.get("job_description") or payload.get("jd_text") or "",
+            target_role=payload.get("target_role") or "",
+            user_id=uid,
+        )
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(res)
 
 
 # ============================================================

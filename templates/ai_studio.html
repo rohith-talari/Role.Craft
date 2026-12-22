@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}AI Resume Studio | Rolecraft{% endblock %}
+
+{% block content %}
+<header class="hero" style="background: var(--green);">
+  <div class="pattern-dots" aria-hidden="true"></div>
+  <div class="container container-wide">
+    <div class="hero-content">
+      <div style="display:flex; flex-wrap:wrap; gap:0.45rem; margin-bottom:0.5rem;">
+        <span class="badge badge-yellow">AI Resume Studio</span>
+        <span class="badge {{ 'badge-green' if ai_status.configured else 'badge-black' }}" id="ai-provider-badge">
+          {% if ai_status.configured %}
+            Live AI: {{ ai_status.provider|upper }} ({{ ai_status.model }})
+          {% else %}
+            Local Rule Engine (No API Key Configured)
+          {% endif %}
+        </span>
+      </div>
+      <h1 class="hero-title" style="font-size: clamp(2rem, 4.8vw, 3.3rem);">AI RESUME STUDIO</h1>
+      <p class="hero-subtitle">Analyze target job descriptions, rewrite sections with strict fact-checking, score semantic ATS fit, compare targeted resume versions, and coach your next application.</p>
+    </div>
+  </div>
+</header>
+
+<section class="studio-wrap">
+  <div class="container container-wide" style="display:flex; flex-direction:column; gap:1.25rem;">
+    {% if not ai_status.configured %}
+    <div class="nb-alert nb-alert-warn">
+      <strong>Transparent Engine Mode:</strong> Neither <code>OPENAI_API_KEY</code> nor <code>GEMINI_API_KEY</code> is configured on this server. Deterministic skill extraction, fact validation, lexical-cosine ATS scoring, and grounded coaching are active. Add an API key in server environment variables to enable live LLM rewriting and dense embeddings.
+    </div>
+    {% endif %}
+
+    {% if not has_master %}
+    <div class="nb-alert">
+      <strong>Tip:</strong> Save your Master Profile in the <a href="{{ url_for('index') }}" style="text-decoration:underline; font-weight:700;">Resume Builder</a> first so every optimization, comparison, and version stays grounded in your real details.
+    </div>
+    {% endif %}
+
+    <nav class="career-hub-nav" aria-label="Jump to AI Resume Studio panel">
+      <a href="#studio-jd">01 Job Input</a>
+      <a href="#studio-analysis">02 AI Analysis</a>
+      <a href="#studio-optimize">03 Optimizer</a>
+      <a href="#studio-ats">04 Semantic ATS</a>
+      <a href="#studio-versions">05 Versions</a>
+      <a href="#studio-coach">06 Career Coach</a>
+    </nav>
+
+    <!-- 1. JOB DESCRIPTION INPUT -->
+    <div class="card" id="studio-jd">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+        <div>
+          <span class="badge badge-yellow">01 &mdash; TARGET ROLE</span>
+          <h2 style="margin-top:0.35rem;">Job Description Input</h2>
+        </div>
+        {% if saved_jds %}
+        <div style="min-width:220px;">
+          <label class="nb-label" for="ai-saved-jd-select" style="font-size:0.78rem;">Load Previously Analyzed JD</label>
+          <select class="nb-select" id="ai-saved-jd-select">
+            <option value="">&mdash; Select saved JD &mdash;</option>
+            {% for jd in saved_jds %}
+            <option value="{{ jd.id }}">{{ jd.title or 'Untitled Role' }}{% if jd.company %} &middot; {{ jd.company }}{% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="field-grid-2">
+        <div class="field">
+          <label class="nb-label" for="ai-target-role">Target Role</label>
+          <input class="nb-input" id="ai-target-role" placeholder="e.g. Full Stack Developer, AI/ML Engineer">
+        </div>
+        <div class="field">
+          <label class="nb-label" for="ai-company">Company Name (Optional)</label>
+          <input class="nb-input" id="ai-company" placeholder="e.g. Razorpay, Swiggy, Acme Corp">
+        </div>
+      </div>
+
+      <div class="field-grid-2">
+        <div class="field">
+          <label class="nb-label" for="ai-career-stage">Career Stage Rubric</label>
+          <select class="nb-select" id="ai-career-stage">
+            {% for st in valid_stages %}
+            <option value="{{ st }}" {% if st == 'fresher' %}selected{% endif %}>{{ st|capitalize }}</option>
+            {% endfor %}
+          </select>
+          <span class="hint">Students, freshers &amp; interns are never unfairly penalized for lacking full-time roles.</span>
+        </div>
+        <div class="field">
+          <label class="nb-label" for="ai-version-name">New Version Name (Optional)</label>
+          <input class="nb-input" id="ai-version-name" placeholder="e.g. SDE Backend — Company A">
+          <span class="hint">Saved separately from your Master Profile.</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="nb-label" for="ai-jd-text">Complete Job Description</label>
+        <textarea class="nb-textarea" id="ai-jd-text" rows="7" placeholder="Paste the full job description here (requirements, responsibilities, preferred skills, education)..."></textarea>
+      </div>
+
+      <div class="ai-btn-row">
+        <button type="button" class="btn btn-primary" id="btn-ai-analyze-jd">Analyze Job Description</button>
+        <button type="button" class="btn btn-yellow" id="btn-ai-optimize-full">Optimize Resume</button>
+        <button type="button" class="btn btn-green" id="btn-ai-save-version">Generate &amp; Save Version</button>
+        <button type="button" class="btn btn-sm" id="btn-ai-clear-jd">Clear</button>
+      </div>
+      <div id="ai-status-msg" class="hint" style="margin-top:0.65rem;" role="status" aria-live="polite"></div>
+    </div>
+
+    <!-- 2. AI ANALYSIS DASHBOARD -->
+    <div class="card" id="studio-analysis">
+      <span class="badge badge-blue">02 &mdash; EXTRACTION &amp; GAPS</span>
+      <h2 style="margin-top:0.35rem; margin-bottom:0.5rem;">AI Job Analysis Dashboard</h2>
+      <div id="ai-analysis-empty" class="hint">Paste a job description above and click <strong>Analyze Job Description</strong> to see extracted mandatory, preferred, and bonus skills alongside your verified matches.</div>
+      <div id="ai-analysis-output" hidden></div>
+    </div>
+
+    <!-- 3. RESUME OPTIMIZATION STUDIO -->
+    <div class="card" id="studio-optimize">
+      <span class="badge badge-purple">03 &mdash; FACT-GROUNDED REWRITER</span>
+      <h2 style="margin-top:0.35rem; margin-bottom:0.35rem;">Resume Optimization Studio</h2>
+      <p class="hint mb-sm">Every rewrite passes through <strong>ResumeFactValidator</strong> to block invented numbers, skills, or employers. Your Master Profile is never overwritten.</p>
+      <div class="ai-btn-row mb-sm">
+        <button type="button" class="btn btn-sm btn-yellow" id="btn-rw-summary">Improve Summary</button>
+        <button type="button" class="btn btn-sm btn-blue" id="btn-rw-experience">Rewrite Experience</button>
+        <button type="button" class="btn btn-sm btn-green" id="btn-rw-projects">Improve Projects</button>
+        <button type="button" class="btn btn-sm btn-primary" id="btn-rw-skills">Optimize Skills</button>
+      </div>
+      <div id="ai-optimizer-output" hidden></div>
+      <div id="ai-save-reviewed-bar" class="ai-btn-row" style="margin-top:0.85rem;" hidden>
+        <button type="button" class="btn btn-sm btn-green" id="btn-save-reviewed-version">Save Reviewed Changes as New Version</button>
+        <span class="hint">Leaves your original Master Profile completely untouched.</span>
+      </div>
+    </div>
+
+    <!-- 4. SEMANTIC ATS INTELLIGENCE DASHBOARD -->
+    <div class="card" id="studio-ats">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.65rem;">
+        <div>
+          <span class="badge badge-pink">04 &mdash; HYBRID SCORING</span>
+          <h2 style="margin-top:0.35rem;">Semantic ATS Intelligence</h2>
+          <p class="hint">Configurable weights normalized to 100%. Every score explains its evidence from your actual profile.</p>
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" id="btn-ai-run-ats">Run ATS Analysis</button>
+      </div>
+
+      <details class="nb-details mb-sm">
+        <summary>Configure Scoring Weights (Default: 35 / 25 / 15 / 10 / 10 / 5)</summary>
+        <div class="nb-details-body">
+          <div class="ai-weights-grid">
+            <div class="field"><label class="nb-label" for="w-skills">Technical Skills</label><input type="number" min="0" max="100" class="nb-input" id="w-skills" value="{{ default_weights.technical_skills }}"></div>
+            <div class="field"><label class="nb-label" for="w-exp">Experience</label><input type="number" min="0" max="100" class="nb-input" id="w-exp" value="{{ default_weights.experience }}"></div>
+            <div class="field"><label class="nb-label" for="w-resp">Responsibilities</label><input type="number" min="0" max="100" class="nb-input" id="w-resp" value="{{ default_weights.responsibilities }}"></div>
+            <div class="field"><label class="nb-label" for="w-edu">Education &amp; Certs</label><input type="number" min="0" max="100" class="nb-input" id="w-edu" value="{{ default_weights.education_certifications }}"></div>
+            <div class="field"><label class="nb-label" for="w-proj">Relevant Projects</label><input type="number" min="0" max="100" class="nb-input" id="w-proj" value="{{ default_weights.projects }}"></div>
+            <div class="field"><label class="nb-label" for="w-kw">Role Keywords</label><input type="number" min="0" max="100" class="nb-input" id="w-kw" value="{{ default_weights.role_keywords }}"></div>
+          </div>
+        </div>
+      </details>
+
+      <div id="ai-ats-output" class="hint">Click <strong>Run ATS Analysis</strong> (or analyze a JD above) to view your category breakdown and evidence snippets.</div>
+    </div>
+
+    <!-- 5. RESUME VERSION DASHBOARD -->
+    <div class="card" id="studio-versions">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.65rem;">
+        <div>
+          <span class="badge badge-orange">05 &mdash; MULTI-ROLE VERSIONS</span>
+          <h2 style="margin-top:0.35rem;">Resume Version Dashboard</h2>
+        </div>
+        <button type="button" class="btn btn-sm" id="btn-refresh-versions">Refresh List</button>
+      </div>
+      <div id="ai-versions-list"></div>
+      <div id="ai-version-compare" hidden></div>
+    </div>
+
+    <!-- 6. AI CAREER COACH -->
+    <div class="card" id="studio-coach">
+      <span class="badge badge-cyan">06 &mdash; CONTEXTUAL COACH</span>
+      <h2 style="margin-top:0.35rem; margin-bottom:0.35rem;">AI Career Coach</h2>
+      <p class="hint mb-sm">Ask about skill gaps, project ideas, resume phrasing, or interview prep grounded in your saved profile and the JD pasted above.</p>
+      <div class="ai-coach-thread" id="ai-coach-thread" role="log" aria-live="polite">
+        <div class="ai-msg ai-msg-coach">
+          Ask me anything about your target role, missing skills, which projects to prioritize, or how to prepare for interviews.
+        </div>
+      </div>
+      <div class="ai-chip-row mb-sm">
+        <button type="button" class="btn btn-xs ai-coach-prompt" data-q="What are my biggest skill gaps for this target role?">Skill gaps?</button>
+        <button type="button" class="btn btn-xs ai-coach-prompt" data-q="Which of my projects should I prioritize and how can I improve them?">Project advice</button>
+        <button type="button" class="btn btn-xs ai-coach-prompt" data-q="How should I prepare for technical interviews for this role?">Interview prep</button>
+      </div>
+      <form id="ai-coach-form" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <label class="skip-link" for="ai-coach-input">Ask Career Coach</label>
+        <input class="nb-input" id="ai-coach-input" placeholder="Ask a question about your resume, skill gaps, or target role..." style="flex:1; min-width:220px;">
+        <button type="submit" class="btn btn-primary" id="btn-ai-coach-send">Send</button>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='ai_studio.js') }}" defer></script>
+{% endblock %}

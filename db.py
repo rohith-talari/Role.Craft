@@ -177,6 +177,10 @@ _TABLES_WITH_ID = {
     "applications",
     "interview_sessions",
     "admin_audit_logs",
+    "job_analyses",
+    "ats_analyses",
+    "resume_optimizations",
+    "ai_usage",
 }
 
 _INSERT_TABLE_RE = re.compile(r"^\s*INSERT\s+INTO\s+([a-zA-Z_][a-zA-Z0-9_]*)\b", re.IGNORECASE)
@@ -200,6 +204,10 @@ _REQUIRED_TABLES = (
     "interview_sessions",
     "admin_audit_logs",
     "user_profiles",
+    "job_analyses",
+    "ats_analyses",
+    "resume_optimizations",
+    "ai_usage",
 )
 
 
@@ -788,6 +796,59 @@ def _init_postgres_db(now):
             updated_at TEXT NOT NULL
         )
         """,
+        """
+        CREATE TABLE IF NOT EXISTS job_analyses (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+            jd_id INTEGER REFERENCES job_descriptions(id) ON DELETE SET NULL,
+            company TEXT DEFAULT '',
+            target_role TEXT DEFAULT '',
+            analysis_json TEXT NOT NULL,
+            mode TEXT DEFAULT 'deterministic',
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS ats_analyses (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+            resume_version_id INTEGER REFERENCES resume_versions(id) ON DELETE SET NULL,
+            jd_id INTEGER REFERENCES job_descriptions(id) ON DELETE SET NULL,
+            career_stage TEXT DEFAULT 'fresher',
+            overall_score DOUBLE PRECISION DEFAULT 0,
+            weights_json TEXT DEFAULT '{}',
+            report_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS resume_optimizations (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+            resume_version_id INTEGER REFERENCES resume_versions(id) ON DELETE SET NULL,
+            jd_id INTEGER REFERENCES job_descriptions(id) ON DELETE SET NULL,
+            section TEXT NOT NULL,
+            before_json TEXT DEFAULT '{}',
+            after_json TEXT DEFAULT '{}',
+            mode TEXT DEFAULT 'deterministic',
+            blocked_count INTEGER DEFAULT 0,
+            created_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS ai_usage (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            provider TEXT NOT NULL,
+            model TEXT DEFAULT '',
+            endpoint TEXT DEFAULT '',
+            prompt_tokens INTEGER DEFAULT 0,
+            completion_tokens INTEGER DEFAULT 0,
+            status TEXT DEFAULT 'ok',
+            latency_ms INTEGER DEFAULT 0,
+            created_at TEXT NOT NULL
+        )
+        """,
         "CREATE INDEX IF NOT EXISTS idx_user_subs_user ON user_subscriptions(user_id)",
         "CREATE INDEX IF NOT EXISTS idx_tx_user ON payment_transactions(user_id)",
         "CREATE INDEX IF NOT EXISTS idx_tx_order ON payment_transactions(razorpay_order_id)",
@@ -795,6 +856,10 @@ def _init_postgres_db(now):
         "CREATE INDEX IF NOT EXISTS idx_apps_status ON applications(status)",
         "CREATE INDEX IF NOT EXISTS idx_resume_versions_user ON resume_versions(user_id)",
         "CREATE INDEX IF NOT EXISTS idx_audit_reports_user ON audit_reports(user_id)",
+        "CREATE INDEX IF NOT EXISTS idx_job_analyses_user ON job_analyses(user_id)",
+        "CREATE INDEX IF NOT EXISTS idx_ats_analyses_user ON ats_analyses(user_id)",
+        "CREATE INDEX IF NOT EXISTS idx_resume_opts_user ON resume_optimizations(user_id)",
+        "CREATE INDEX IF NOT EXISTS idx_ai_usage_user ON ai_usage(user_id)",
     ]
     with get_connection() as conn:
         for stmt in ddl_statements:
@@ -1006,11 +1071,73 @@ def _init_sqlite_db(now):
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             );
 
+            CREATE TABLE IF NOT EXISTS job_analyses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER,
+                jd_id INTEGER,
+                company TEXT DEFAULT '',
+                target_role TEXT DEFAULT '',
+                analysis_json TEXT NOT NULL,
+                mode TEXT DEFAULT 'deterministic',
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (jd_id) REFERENCES job_descriptions(id) ON DELETE SET NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS ats_analyses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER,
+                resume_version_id INTEGER,
+                jd_id INTEGER,
+                career_stage TEXT DEFAULT 'fresher',
+                overall_score REAL DEFAULT 0,
+                weights_json TEXT DEFAULT '{}',
+                report_json TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (resume_version_id) REFERENCES resume_versions(id) ON DELETE SET NULL,
+                FOREIGN KEY (jd_id) REFERENCES job_descriptions(id) ON DELETE SET NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS resume_optimizations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER,
+                resume_version_id INTEGER,
+                jd_id INTEGER,
+                section TEXT NOT NULL,
+                before_json TEXT DEFAULT '{}',
+                after_json TEXT DEFAULT '{}',
+                mode TEXT DEFAULT 'deterministic',
+                blocked_count INTEGER DEFAULT 0,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (resume_version_id) REFERENCES resume_versions(id) ON DELETE SET NULL,
+                FOREIGN KEY (jd_id) REFERENCES job_descriptions(id) ON DELETE SET NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS ai_usage (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER,
+                provider TEXT NOT NULL,
+                model TEXT DEFAULT '',
+                endpoint TEXT DEFAULT '',
+                prompt_tokens INTEGER DEFAULT 0,
+                completion_tokens INTEGER DEFAULT 0,
+                status TEXT DEFAULT 'ok',
+                latency_ms INTEGER DEFAULT 0,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+            );
+
             CREATE INDEX IF NOT EXISTS idx_user_subs_user ON user_subscriptions(user_id);
             CREATE INDEX IF NOT EXISTS idx_tx_user ON payment_transactions(user_id);
             CREATE INDEX IF NOT EXISTS idx_tx_order ON payment_transactions(razorpay_order_id);
             CREATE INDEX IF NOT EXISTS idx_usage_lookup ON usage_records(user_id, feature_key, period_ym);
             CREATE INDEX IF NOT EXISTS idx_apps_status ON applications(status);
+            CREATE INDEX IF NOT EXISTS idx_job_analyses_user ON job_analyses(user_id);
+            CREATE INDEX IF NOT EXISTS idx_ats_analyses_user ON ats_analyses(user_id);
+            CREATE INDEX IF NOT EXISTS idx_resume_opts_user ON resume_optimizations(user_id);
+            CREATE INDEX IF NOT EXISTS idx_ai_usage_user ON ai_usage(user_id);
             """
         )
 

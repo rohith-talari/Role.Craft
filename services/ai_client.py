@@ -1,38 +1,127 @@
 """
 Backend-only AI client with:
+- Provider-independent routing (AI_PROVIDER=openai|gemini, auto-detect fallback)
 - Secure env-var API key handling (never exposed to frontend, never logged)
-- Support for Google Gemini (GEMINI_API_KEY / GOOGLE_API_KEY) and OpenAI (OPENAI_API_KEY)
 - Retry with exponential backoff and strict timeout
 - Defensive JSON extraction & validation
-- Graceful fallback when no API key is configured or provider fails
+- Token usage tracking to `ai_usage` table (zero PII / zero resume text logged)
+- Optional embeddings endpoint (OpenAI / Gemini) for semantic similarity
+- Sliding-window rate limiter per user/IP
 """
 
 import json
 import os
 import re
+import threading
 import time
+from collections import defaultdict, deque
+from datetime import datetime, timezone
+
 import requests
+
+_RATE_LOCK = threading.Lock()
+_RATE_BUCKETS = defaultdict(deque)
+_DEFAULT_RATE_LIMIT = int(os.environ.get("AI_RATE_LIMIT_PER_MIN", "30"))
+_DEFAULT_RATE_WINDOW = 60.0
+
+_OPENAI_DEFAULT_MODEL = "gpt-4o-mini"
+_OPENAI_EMBED_MODEL = "text-embedding-3-small"
+_GEMINI_DEFAULT_MODEL = "gemini-2.5-flash"
+_GEMINI_EMBED_MODEL = "text-embedding-004"
+
+
+def _preferred_provider():
+    pref = (os.environ.get("AI_PROVIDER") or "").strip().lower()
+    if pref in ("openai", "gemini"):
+        return pref
+    return ""
 
 
 def get_ai_status():
-    """Return safe, key-free status describing whether an AI provider is configured."""
-    if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
-        return {
-            "configured": True,
-            "provider": "gemini",
-            "model": os.environ.get("GEMINI_MODEL", "gemini-2.5-flash"),
-        }
-    if os.environ.get("OPENAI_API_KEY"):
+    """Return safe, key-free status describing the active AI provider."""
+    pref = _preferred_provider()
+    has_openai = bool((os.environ.get("OPENAI_API_KEY") or "").strip())
+    has_gemini = bool((os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip())
+
+    def _openai_info():
         return {
             "configured": True,
             "provider": "openai",
-            "model": os.environ.get("OPENAI_MODEL", "gpt-4o-mini"),
+            "model": (os.environ.get("OPENAI_MODEL") or _OPENAI_DEFAULT_MODEL).strip(),
+            "embeddings_available": True,
         }
+
+    def _gemini_info():
+        return {
+            "configured": True,
+            "provider": "gemini",
+            "model": (os.environ.get("GEMINI_MODEL") or _GEMINI_DEFAULT_MODEL).strip(),
+            "embeddings_available": True,
+        }
+
+    if pref == "openai" and has_openai:
+        return _openai_info()
+    if pref == "gemini" and has_gemini:
+        return _gemini_info()
+    if has_openai:
+        return _openai_info()
+    if has_gemini:
+        return _gemini_info()
     return {
         "configured": False,
         "provider": "deterministic",
         "model": "local-rule-engine",
+        "embeddings_available": False,
     }
+
+
+def check_rate_limit(bucket_key, limit=None, window=None):
+    """Return (allowed: bool, retry_after_seconds: int) using an in-memory sliding window."""
+    max_hits = int(limit if limit is not None else _DEFAULT_RATE_LIMIT)
+    win = float(window if window is not None else _DEFAULT_RATE_WINDOW)
+    now = time.monotonic()
+    key = str(bucket_key or "anon")
+    with _RATE_LOCK:
+        q = _RATE_BUCKETS[key]
+        while q and now - q[0] > win:
+            q.popleft()
+        if len(q) >= max_hits:
+            retry_after = max(1, int(win - (now - q[0])))
+            return False, retry_after
+        q.append(now)
+    return True, 0
+
+
+def _log_ai_usage(user_id, provider, model, endpoint, prompt_tokens=0, completion_tokens=0, status="ok", latency_ms=0):
+    """Persist metadata-only AI call metrics (NEVER logs prompts, resumes, or JDs)."""
+    try:
+        from db import get_connection, init_db
+        init_db()
+        now = datetime.now(timezone.utc).isoformat()
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO ai_usage (
+                    user_id, provider, model, endpoint,
+                    prompt_tokens, completion_tokens, status, latency_ms, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    int(user_id) if user_id else None,
+                    str(provider or "deterministic")[:40],
+                    str(model or "")[:80],
+                    str(endpoint or "")[:80],
+                    int(prompt_tokens or 0),
+                    int(completion_tokens or 0),
+                    str(status or "ok")[:40],
+                    int(latency_ms or 0),
+                    now,
+                ),
+            )
+            conn.commit()
+    except Exception:
+        pass
 
 
 def _extract_json_object(raw_text):
@@ -40,7 +129,6 @@ def _extract_json_object(raw_text):
     if not raw_text or not isinstance(raw_text, str):
         return None
     text = raw_text.strip()
-    # Strip optional markdown code fences if a model ignores instructions
     fence_match = re.search(r"```(?:json)?\s*([\s\S]*?)```", text, re.IGNORECASE)
     if fence_match:
         text = fence_match.group(1).strip()
@@ -62,17 +150,17 @@ def _extract_json_object(raw_text):
     return None
 
 
-def _call_gemini(system_prompt, user_prompt, timeout=20):
-    api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-    model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+def _call_gemini(system_prompt, user_prompt, timeout=20, json_mode=True):
+    api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
+    model = (os.environ.get("GEMINI_MODEL") or _GEMINI_DEFAULT_MODEL).strip()
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    gen_cfg = {"temperature": 0.2}
+    if json_mode:
+        gen_cfg["responseMimeType"] = "application/json"
     payload = {
         "system_instruction": {"parts": [{"text": system_prompt}]},
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-        "generationConfig": {
-            "temperature": 0.2,
-            "responseMimeType": "application/json",
-        },
+        "generationConfig": gen_cfg,
     }
     resp = requests.post(url, params={"key": api_key}, json=payload, timeout=timeout)
     resp.raise_for_status()
@@ -81,33 +169,47 @@ def _call_gemini(system_prompt, user_prompt, timeout=20):
     if not candidates:
         raise ValueError("Empty Gemini response candidates")
     parts = (candidates[0].get("content") or {}).get("parts") or []
-    return "".join(p.get("text", "") for p in parts if isinstance(p, dict))
+    text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
+    usage = data.get("usageMetadata") or {}
+    return text, int(usage.get("promptTokenCount") or 0), int(usage.get("candidatesTokenCount") or 0)
 
 
-def _call_openai(system_prompt, user_prompt, timeout=20):
-    api_key = os.environ.get("OPENAI_API_KEY")
-    model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
-    url = os.environ.get("OPENAI_API_BASE", "https://api.openai.com/v1") + "/chat/completions"
+def _call_openai(system_prompt, user_prompt, timeout=20, json_mode=True):
+    api_key = (os.environ.get("OPENAI_API_KEY") or "").strip()
+    model = (os.environ.get("OPENAI_MODEL") or _OPENAI_DEFAULT_MODEL).strip()
+    base = (os.environ.get("OPENAI_API_BASE") or "https://api.openai.com/v1").rstrip("/")
+    url = f"{base}/chat/completions"
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     payload = {
         "model": model,
         "temperature": 0.2,
-        "response_format": {"type": "json_object"},
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ],
     }
+    if json_mode:
+        payload["response_format"] = {"type": "json_object"}
     resp = requests.post(url, headers=headers, json=payload, timeout=timeout)
     resp.raise_for_status()
     data = resp.json()
     choices = data.get("choices") or []
     if not choices:
         raise ValueError("Empty OpenAI choices")
-    return (choices[0].get("message") or {}).get("content") or ""
+    text = (choices[0].get("message") or {}).get("content") or ""
+    usage = data.get("usage") or {}
+    return text, int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)
 
 
-def generate_json(system_prompt, user_prompt, validator=None, max_retries=2, timeout=20):
+def generate_json(
+    system_prompt,
+    user_prompt,
+    validator=None,
+    max_retries=2,
+    timeout=20,
+    user_id=None,
+    endpoint="",
+):
     """
     Call the configured AI provider and return (parsed_dict, meta_dict).
     Returns (None, {"used_ai": False, "reason": ...}) on missing key, failure,
@@ -115,30 +217,87 @@ def generate_json(system_prompt, user_prompt, validator=None, max_retries=2, tim
     """
     status = get_ai_status()
     if not status["configured"]:
-        return None, {"used_ai": False, "provider": "deterministic", "reason": "no_api_key"}
+        return None, {"used_ai": False, "provider": "deterministic", "model": "local-rule-engine", "reason": "no_api_key"}
 
     provider = status["provider"]
     caller = _call_gemini if provider == "gemini" else _call_openai
     last_error = "unknown_error"
+    t0 = time.perf_counter()
 
     for attempt in range(max_retries + 1):
         try:
-            raw = caller(system_prompt, user_prompt, timeout=timeout)
+            raw, p_tok, c_tok = caller(system_prompt, user_prompt, timeout=timeout, json_mode=True)
             parsed = _extract_json_object(raw)
             if parsed is None:
                 last_error = "malformed_json"
             elif validator and not validator(parsed):
                 last_error = "validation_failed"
             else:
+                latency_ms = int((time.perf_counter() - t0) * 1000)
+                if endpoint:
+                    _log_ai_usage(user_id, provider, status["model"], endpoint, p_tok, c_tok, "ok", latency_ms)
                 return parsed, {
                     "used_ai": True,
                     "provider": provider,
                     "model": status["model"],
+                    "prompt_tokens": p_tok,
+                    "completion_tokens": c_tok,
+                    "latency_ms": latency_ms,
                 }
+        except requests.HTTPError as exc:
+            code = getattr(getattr(exc, "response", None), "status_code", None)
+            last_error = f"http_{code}" if code else "http_error"
+            if code in (400, 401, 403):
+                break  # Do not retry non-transient auth/request errors
         except Exception as exc:
             last_error = type(exc).__name__
 
         if attempt < max_retries:
             time.sleep(0.5 * (2 ** attempt))
 
-    return None, {"used_ai": False, "provider": "deterministic", "reason": last_error}
+    latency_ms = int((time.perf_counter() - t0) * 1000)
+    if endpoint:
+        _log_ai_usage(user_id, provider, status["model"], endpoint, 0, 0, last_error, latency_ms)
+    return None, {"used_ai": False, "provider": "deterministic", "model": "local-rule-engine", "reason": last_error}
+
+
+def embed_texts(texts, timeout=15):
+    """
+    Generate dense embeddings via configured OpenAI or Gemini API.
+    Returns list of float vectors, or None when unconfigured or unavailable.
+    """
+    status = get_ai_status()
+    clean_texts = [str(t or "")[:4000] for t in (texts or []) if str(t or "").strip()]
+    if not status["configured"] or not clean_texts:
+        return None
+    try:
+        if status["provider"] == "openai":
+            api_key = (os.environ.get("OPENAI_API_KEY") or "").strip()
+            base = (os.environ.get("OPENAI_API_BASE") or "https://api.openai.com/v1").rstrip("/")
+            model = (os.environ.get("OPENAI_EMBED_MODEL") or _OPENAI_EMBED_MODEL).strip()
+            resp = requests.post(
+                f"{base}/embeddings",
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                json={"model": model, "input": clean_texts},
+                timeout=timeout,
+            )
+            resp.raise_for_status()
+            items = sorted(resp.json().get("data") or [], key=lambda x: x.get("index", 0))
+            return [it["embedding"] for it in items if isinstance(it.get("embedding"), list)]
+        if status["provider"] == "gemini":
+            api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
+            model = (os.environ.get("GEMINI_EMBED_MODEL") or _GEMINI_EMBED_MODEL).strip()
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:batchEmbedContents"
+            payload = {
+                "requests": [
+                    {"model": f"models/{model}", "content": {"parts": [{"text": t}]}}
+                    for t in clean_texts
+                ]
+            }
+            resp = requests.post(url, params={"key": api_key}, json=payload, timeout=timeout)
+            resp.raise_for_status()
+            embs = resp.json().get("embeddings") or []
+            return [e["values"] for e in embs if isinstance(e.get("values"), list)]
+    except Exception:
+        return None
+    return None

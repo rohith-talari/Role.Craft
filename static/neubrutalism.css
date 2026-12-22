@@ -439,28 +439,59 @@ mark {
   box-shadow: none;
 }
 
-/* --- HERO (Compact Studio Banner) --- */
-.hero {
-  background: var(--yellow);
+/* --- HERO (Full-Bleed Artwork Banner — Every Page, Zero Form Overlap) --- */
+.hero,
+.hero-section {
+  background: #F4F1EA url("/static/images/rolecraft-hero.jpg") right center / cover no-repeat !important;
   border-bottom: var(--border-thick);
   padding: 2.5rem 0;
+  min-height: clamp(220px, 30vh, 330px);
+  display: flex;
+  align-items: center;
   position: relative;
   overflow: hidden;
 }
 
-.pattern-dots {
-  background-image: radial-gradient(#000 1.2px, transparent 1.2px);
-  background-size: 22px 22px;
-  opacity: 0.06;
+.hero::before,
+.hero-section::before {
+  content: "";
   position: absolute;
   inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(244, 241, 234, 0.90) 0%,
+    rgba(244, 241, 234, 0.72) 44%,
+    rgba(244, 241, 234, 0.14) 72%,
+    rgba(244, 241, 234, 0) 100%
+  );
   pointer-events: none;
   z-index: 0;
 }
 
+.hero > .container,
+.hero-section > .container {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+}
+
+.hero-home {
+  min-height: clamp(320px, 46vh, 460px);
+  padding: 3.25rem 0;
+}
+
+.hero .pattern-dots,
+.hero-section .pattern-dots {
+  display: none;
+}
+
+.hero-content {
+  max-width: 620px;
+}
+
 .hero-grid {
   display: grid;
-  grid-template-columns: 1.4fr 1fr;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   gap: var(--space-lg);
   align-items: center;
   position: relative;
@@ -474,16 +505,16 @@ mark {
   line-height: 0.95;
   letter-spacing: -0.04em;
   margin-bottom: 0.75rem;
-  color: var(--black);
+  color: #0B0B10;
 }
 
 .hero-subtitle {
   font-family: var(--font-heading);
   font-size: clamp(1rem, 1.8vw, 1.2rem);
   line-height: 1.45;
-  font-weight: 500;
-  max-width: 600px;
-  color: var(--black);
+  font-weight: 600;
+  max-width: 560px;
+  color: #16161D;
   margin-bottom: 1.25rem;
 }
 
@@ -493,11 +524,9 @@ mark {
   flex-wrap: wrap;
 }
 
+/* Hide overlapping floating cards so the right-side hero illustration stays crisp */
 .hero-cards {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.75rem;
+  display: none;
 }
 
 .hero-card {
@@ -2245,8 +2274,25 @@ summary,
     padding-right: max(0.85rem, env(safe-area-inset-right));
   }
 
-  .hero {
-    padding: 1.5rem 0;
+  .hero,
+  .hero-section {
+    padding: 1.75rem 0;
+    min-height: 200px;
+    background-position: 78% center !important;
+  }
+
+  .hero::before,
+  .hero-section::before {
+    background: linear-gradient(
+      180deg,
+      rgba(244, 241, 234, 0.92) 0%,
+      rgba(244, 241, 234, 0.82) 100%
+    );
+  }
+
+  .hero-home {
+    min-height: 260px;
+    padding: 2rem 0;
   }
 
   .hero-title {

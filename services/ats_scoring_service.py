@@ -204,6 +204,7 @@ class ATSScoringService:
                     json.dumps((match_report or {}).get("missing_skills", [])[:8]),
                 ),
                 validator=lambda d: isinstance(d.get("action_items"), list),
+                endpoint="/api/ats/score",
             )
             if ai_data and ai_meta.get("used_ai"):
                 items = [str(x).strip() for x in ai_data["action_items"] if str(x).strip()][:4]

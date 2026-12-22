@@ -200,6 +200,7 @@ class SkillExtractionService:
                 SKILL_EXTRACTION_SYSTEM,
                 build_skill_extraction_prompt(source),
                 validator=lambda d: isinstance(d, dict),
+                endpoint="/api/skills/extract",
             )
             if ai_data:
                 for bucket in ("programming_languages", "frameworks_libraries", "databases", "developer_tools", "soft_skills"):

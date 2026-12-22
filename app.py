@@ -435,6 +435,34 @@ def api_ai_status():
     return jsonify(get_ai_status())
 
 
+@app.route("/api/ai/test", methods=["GET", "POST"])
+def api_ai_test():
+    """Key-free live Gemini / AI provider connectivity probe (rate-limited)."""
+    rl = _ai_rate_limit_guard("ai-test")
+    if rl:
+        return rl
+    status = AIProviderService.status()
+    if not status["configured"]:
+        return jsonify({"ok": False, "status": status, "reason": "no_api_key"}), 200
+    data, meta = AIProviderService.complete_json(
+        "Return strict JSON only: {\"ok\": true, \"greeting\": \"short hello\"}.",
+        "Ping check.",
+        validator=lambda d: d.get("ok") is True,
+        user_id=_current_user_id(),
+        endpoint="/api/ai/test",
+        timeout=15,
+    )
+    return jsonify({
+        "ok": bool(data and meta.get("used_ai")),
+        "provider": meta.get("provider"),
+        "model": meta.get("model"),
+        "latency_ms": meta.get("latency_ms"),
+        "reason": meta.get("reason", "ok"),
+        "configured_provider": status["provider"],
+        "configured_model": status["model"],
+    })
+
+
 @app.route("/api/profile", methods=["GET", "POST"])
 def api_profile():
     """Single source of truth endpoint for saving/retrieving master candidate profile."""

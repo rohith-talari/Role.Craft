@@ -218,6 +218,7 @@ class ResumeOptimizationService:
                     json.dumps(exact_matches),
                 ),
                 validator=lambda d: isinstance(d, dict) and isinstance(d.get("summary", ""), str),
+                endpoint="/api/optimize",
             )
             if ai_data and ai_meta.get("used_ai"):
                 safe_summary, safe_skills, blocks = _validate_ai_output(ai_data, corpus, match_report)

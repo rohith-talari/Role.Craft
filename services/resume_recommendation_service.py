@@ -98,6 +98,7 @@ class ResumeRecommendationService:
                     jd_compat.get("semantic_matches", [])[:4],
                 ),
                 validator=lambda d: isinstance(d.get("recommendations"), list),
+                endpoint="/api/audit/recommendations",
             )
             if ai_data and ai_meta.get("used_ai"):
                 for i, text in enumerate(ai_data["recommendations"][:2]):

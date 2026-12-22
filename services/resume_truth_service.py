@@ -5,10 +5,20 @@ and classifies each claim as: supported | partially_supported | unverified | con
 Never fabricates facts or approves unverified claims automatically.
 """
 
+import json
 import re
+from services.ai_provider_service import AIProviderService
 from services.candidate_profile_service import CandidateProfileService
+from services.prompts import SAFETY_PREAMBLE
 from services.skill_extraction_service import SkillExtractionService
 from services.skill_matching_service import RELATED_SKILLS
+
+TRUTH_SYSTEM = (
+    f"{SAFETY_PREAMBLE}\n"
+    "You are RoleCraft Resume Truth Engine. Review candidate resume claims against their verified master profile. "
+    "Add concise, constructive verification notes (never mark contradictory dates or invented numbers as supported). "
+    "Return JSON: {\"notes\": [{\"index\": int, \"reason\": string}]}."
+)
 
 NUMBER_RE = re.compile(r"\b\d+(?:\.\d+)?%?\b")
 YEAR_RANGE_RE = re.compile(r"\b(19\d{2}|20\d{2})\s*[-–—]\s*(19\d{2}|20\d{2}|present|current)\b", re.IGNORECASE)
@@ -91,6 +101,27 @@ class ResumeTruthService:
                 "reasons": reasons,
             })
 
+        # Optional live Gemini verification explanations (keeps hard deterministic statuses safe!)
+        mode = "deterministic"
+        if results and AIProviderService.status()["configured"]:
+            compact_claims = [{"index": i, "claim": r["claim"], "status": r["status"]} for i, r in enumerate(results[:15])]
+            ai_data, meta = AIProviderService.complete_json(
+                TRUTH_SYSTEM,
+                f"VERIFIED_PROFILE_SUMMARY:\n{corpus['full_text'][:3000]}\n\nCLAIMS:\n{json.dumps(compact_claims)}",
+                validator=lambda d: isinstance(d.get("notes"), list),
+                endpoint="/api/truth-check",
+                timeout=20,
+            )
+            if ai_data and meta.get("used_ai"):
+                for n in ai_data.get("notes") or []:
+                    if not isinstance(n, dict):
+                        continue
+                    idx = n.get("index")
+                    reason = str(n.get("reason") or "").strip()
+                    if isinstance(idx, int) and 0 <= idx < len(results) and reason:
+                        results[idx]["reasons"].append(f"AI note: {reason[:220]}")
+                mode = f"ai:{meta['provider']}"
+
         total = len(results) or 1
         trust_score = round(((counts["supported"] + 0.5 * counts["partially_supported"]) / total) * 100) if results else 100
         return {
@@ -98,5 +129,6 @@ class ResumeTruthService:
             "counts": counts,
             "total_claims": len(results),
             "results": results,
+            "mode": mode,
             "disclaimer": "Always confirm any partially supported, unverified, or contradictory statement before exporting your resume.",
         }

@@ -59,6 +59,7 @@ class SkillGapAnalysisService:
                     semantic[:5],
                 ),
                 validator=lambda d: isinstance(d.get("recommendations"), list),
+                endpoint="/api/jd/skill-gap",
             )
             if ai_data and ai_meta.get("used_ai"):
                 ai_recs = [str(r).strip() for r in ai_data["recommendations"] if str(r).strip()][:5]

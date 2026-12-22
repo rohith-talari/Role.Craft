@@ -13,8 +13,10 @@ from datetime import datetime, timezone
 import requests
 
 from db import get_connection, init_db
+from services.ai_provider_service import AIProviderService
 from services.candidate_profile_service import CandidateProfileService
 from services.jd_parsing_service import JDParsingService
+from services.prompts import SAFETY_PREAMBLE, _wrap_untrusted
 from services.skill_matching_service import SkillMatchingService
 from services.resume_parser_service import ResumeParserService
 from services.ats_validation_service import ATSValidationService
@@ -58,33 +60,60 @@ class RecruiterPerspectiveService:
         recruiter_score = min(100, (25 if summary_wc >= 20 else 10) + (25 if p.get("title") else 5) + (25 if exp_cnt else 10) + (25 if p.get("email") and p.get("phone") else 5))
         tech_score = min(100, (30 if proj_cnt >= 2 else (15 if proj_cnt == 1 else 0)) + (30 if skill_cnt >= 8 else skill_cnt * 3) + (20 if exp_cnt else 5) + (20 if re.search(r"\b\d+(?:%|\+|k|x)\b", parsed["raw_text"], re.I) else 5))
 
+        recruiter_findings = [
+            f"Summary length is {summary_wc} words ({'clear & scannable' if 20 <= summary_wc <= 90 else 'tighten to 20–90 words'}).",
+            f"Target headline: {p.get('title') or 'Missing — add a clear role headline'}.",
+            f"Contact info visible: {'Yes' if p.get('email') and p.get('phone') else 'Incomplete'}.",
+        ]
+        tech_findings = [
+            f"{proj_cnt} project(s) listed showing hands-on implementation.",
+            f"{skill_cnt} technical/soft skills declared.",
+            "Quantified engineering impact present." if re.search(r"\b\d+(?:%|\+|k|x)\b", parsed["raw_text"], re.I) else "Add measurable engineering outcomes where truthfully known.",
+        ]
+        ats_findings = [
+            f"Detected {len(parsed.get('detected_headings', []))} standard sections.",
+            f"Reading order: {'Linear single-column' if not parsed['meta']['two_column_detected'] else 'Two-column detected — consider Executive ATS layout'}.",
+            f"Critical issues: {len(ats_val['critical_errors'])}.",
+        ]
+        mode = "deterministic"
+        if AIProviderService.status()["configured"]:
+            ai_data, meta = AIProviderService.complete_json(
+                f"{SAFETY_PREAMBLE}\nSimulate 3 encouraging, realistic resume reviews: Recruiter, Technical Interviewer, and ATS Parser. "
+                "Ground every point in the candidate's actual resume. Return JSON: "
+                "{\"recruiter_findings\": string[], \"technical_findings\": string[], \"ats_findings\": string[]}.",
+                f"RESUME_PROFILE: {json.dumps(p)[:3500]}\n" + (_wrap_untrusted(jd_text, limit=1800) if jd_text else ""),
+                validator=lambda d: isinstance(d.get("recruiter_findings"), list) and isinstance(d.get("technical_findings"), list),
+                endpoint="/api/recruiter-simulate",
+                timeout=22,
+            )
+            if ai_data and meta.get("used_ai"):
+                rf = [str(x).strip() for x in (ai_data.get("recruiter_findings") or []) if str(x).strip()]
+                tf = [str(x).strip() for x in (ai_data.get("technical_findings") or []) if str(x).strip()]
+                af = [str(x).strip() for x in (ai_data.get("ats_findings") or []) if str(x).strip()]
+                if rf:
+                    recruiter_findings = rf[:4]
+                if tf:
+                    tech_findings = tf[:4]
+                if af:
+                    ats_findings = af[:4]
+                mode = f"ai:{meta['provider']}"
+
         return {
+            "mode": mode,
             "recruiter": {
                 "score": recruiter_score,
                 "focus": "First impression, clarity, summary, organization",
-                "findings": [
-                    f"Summary length is {summary_wc} words ({'clear & scannable' if 20 <= summary_wc <= 90 else 'tighten to 20–90 words'}).",
-                    f"Target headline: {p.get('title') or 'Missing — add a clear role headline'}.",
-                    f"Contact info visible: {'Yes' if p.get('email') and p.get('phone') else 'Incomplete'}.",
-                ],
+                "findings": recruiter_findings,
             },
             "technical_interviewer": {
                 "score": tech_score,
                 "focus": "Technical depth, project implementation, problem solving",
-                "findings": [
-                    f"{proj_cnt} project(s) listed showing hands-on implementation.",
-                    f"{skill_cnt} technical/soft skills declared.",
-                    "Quantified engineering impact present." if re.search(r"\b\d+(?:%|\+|k|x)\b", parsed["raw_text"], re.I) else "Add measurable engineering outcomes where truthfully known.",
-                ],
+                "findings": tech_findings,
             },
             "ats_parser": {
                 "score": ats_val["score"],
                 "focus": "Readability, section identification, reading order, formatting",
-                "findings": [
-                    f"Detected {len(parsed.get('detected_headings', []))} standard sections.",
-                    f"Reading order: {'Linear single-column' if not parsed['meta']['two_column_detected'] else 'Two-column detected — consider Executive ATS layout'}.",
-                    f"Critical issues: {len(ats_val['critical_errors'])}.",
-                ],
+                "findings": ats_findings,
             },
         }
 
@@ -109,6 +138,21 @@ class LinkedInOptimizerService:
             15 if p.get("projects") else 0,
             10 if p.get("certifications") else 0,
         ])
+        mode = "deterministic"
+        if AIProviderService.status()["configured"]:
+            ai_data, meta = AIProviderService.complete_json(
+                f"{SAFETY_PREAMBLE}\nWrite an optimistic, compelling, copy-ready LinkedIn headline (<=200 chars) and About section (<=700 chars) "
+                "using ONLY verified candidate facts. Return JSON: {\"headline\": string, \"about\": string}.",
+                f"TARGET_ROLE: {role}\nVERIFIED_PROFILE: {json.dumps(p)[:3200]}",
+                validator=lambda d: isinstance(d.get("headline"), str) and isinstance(d.get("about"), str) and len(d["about"].strip()) >= 20,
+                endpoint="/api/linkedin-optimize",
+                timeout=20,
+            )
+            if ai_data and meta.get("used_ai"):
+                headline = ai_data["headline"].strip()[:220] or headline
+                about = ai_data["about"].strip()[:900] or about
+                mode = f"ai:{meta['provider']}"
+
         return {
             "headline": headline[:220],
             "about": about,
@@ -116,6 +160,7 @@ class LinkedInOptimizerService:
             "featured_items": featured[:4],
             "certifications": [c.strip() for c in (p.get("certifications") or "").splitlines() if c.strip()][:5],
             "completeness_score": completeness,
+            "mode": mode,
             "note": "Copy-ready suggestions only — Rolecraft does not modify your LinkedIn account directly.",
         }
 
@@ -168,6 +213,21 @@ class GitHubAnalyzerService:
         if not user.get("bio"):
             recs.append("Add a short bio stating your focus role and core languages.")
         recs.append("Pin your 3–4 strongest projects with clean READMEs showing architecture and setup steps.")
+        mode = "deterministic"
+        if AIProviderService.status()["configured"]:
+            ai_data, meta = AIProviderService.complete_json(
+                f"{SAFETY_PREAMBLE}\nGive 3-4 encouraging, practical GitHub portfolio recommendations based ONLY on this public metadata. "
+                "Never interpret low activity as lack of skill. Return JSON: {\"recommendations\": string[]}.",
+                json.dumps({"bio": user.get("bio"), "public_repos": user.get("public_repos"), "languages": languages, "top_repos": top_repos}),
+                validator=lambda d: isinstance(d.get("recommendations"), list) and len(d["recommendations"]) >= 1,
+                endpoint="/api/github-analyze",
+                timeout=18,
+            )
+            if ai_data and meta.get("used_ai"):
+                ai_recs = [str(x).strip() for x in ai_data["recommendations"] if str(x).strip()]
+                if ai_recs:
+                    recs = ai_recs[:5]
+                    mode = f"ai:{meta['provider']}"
 
         return {
             "username": user.get("login", username),
@@ -179,6 +239,7 @@ class GitHubAnalyzerService:
             "described_ratio": f"{with_desc}/{len(repos)}" if repos else "0/0",
             "top_repos": top_repos,
             "recommendations": recs,
+            "mode": mode,
             "note": "Evaluates public repository metadata only. An inactive contribution graph is never interpreted as lack of technical ability.",
         }
 
@@ -223,6 +284,37 @@ class CareerGapService:
                 "resources": res,
             })
 
+        mode = "deterministic"
+        if match["missing_skills"] and AIProviderService.status()["configured"]:
+            ai_data, meta = AIProviderService.complete_json(
+                f"{SAFETY_PREAMBLE}\nBuild an encouraging, structured learning roadmap for the missing skills below. "
+                "Return JSON: {\"roadmap\": [{\"skill\",\"priority\",\"why\",\"proficiency\",\"topics\",\"suggested_project\",\"effort\",\"resources\"}]}.",
+                f"TARGET_ROLE: {parsed_jd.get('job_title', target_role)}\n"
+                f"EXISTING_SKILLS: {json.dumps(match['exact_matches'])}\n"
+                f"MISSING_SKILLS: {json.dumps(match['missing_skills'][:6])}",
+                validator=lambda d: isinstance(d.get("roadmap"), list) and len(d["roadmap"]) >= 1,
+                endpoint="/api/career-gap",
+                timeout=22,
+            )
+            if ai_data and meta.get("used_ai"):
+                clean_rm = [
+                    {
+                        "skill": str(it.get("skill") or ""),
+                        "priority": str(it.get("priority") or "High-impact growth win"),
+                        "why": str(it.get("why") or ""),
+                        "proficiency": str(it.get("proficiency") or "Project-ready"),
+                        "topics": str(it.get("topics") or ""),
+                        "suggested_project": str(it.get("suggested_project") or ""),
+                        "effort": str(it.get("effort") or "1-2 weeks"),
+                        "resources": str(it.get("resources") or ""),
+                    }
+                    for it in ai_data["roadmap"][:6]
+                    if isinstance(it, dict) and it.get("skill")
+                ]
+                if clean_rm:
+                    roadmap = clean_rm
+                    mode = f"ai:{meta['provider']}"
+
         return {
             "target_role": parsed_jd.get("job_title", target_role),
             "exact_matches": match["exact_matches"],
@@ -230,6 +322,7 @@ class CareerGapService:
             "missing_skills": match["missing_skills"],
             "readiness_pct": match["match_percentage"],
             "roadmap": roadmap,
+            "mode": mode,
         }
 
 
@@ -553,6 +646,35 @@ class InterviewSimulatorService:
                 use_proj = proj_names[i % len(proj_names)] if proj_names else proj_name
                 _add(focus, diff, tpl.format(proj=use_proj))
 
+        # Optional live Gemini personalized question generator grounded in profile + JD
+        if AIProviderService.status()["configured"]:
+            ai_data, meta = AIProviderService.complete_json(
+                f"{SAFETY_PREAMBLE}\nGenerate {target_count} realistic, role-specific interview questions tailored to the candidate's "
+                "real skills/projects and target role. Return JSON: "
+                "{\"questions\": [{\"question\": string, \"focus\": string, \"difficulty\": \"Easy\"|\"Medium\"|\"Hard\", \"prep_tip\": string}]}.",
+                f"ROLE: {role}\nCOMPANY: {company}\nLEVEL: {experience_level}\nTYPE: {itype}\n"
+                f"VERIFIED_SKILLS: {json.dumps(skills[:12])}\nPROJECTS: {json.dumps(proj_names[:5])}\n"
+                + (f"JD_EXCERPT:\n{_wrap_untrusted(jd_text, limit=1800)}" if jd_text else ""),
+                validator=lambda d: isinstance(d.get("questions"), list) and len(d["questions"]) >= 3,
+                endpoint="/api/interview/questions",
+                timeout=22,
+            )
+            if ai_data and meta.get("used_ai"):
+                ai_qs = []
+                for idx, item in enumerate(ai_data["questions"][:target_count], start=1):
+                    if not isinstance(item, dict) or not str(item.get("question") or "").strip():
+                        continue
+                    ai_qs.append({
+                        "index": idx,
+                        "question": str(item["question"]).strip(),
+                        "focus": str(item.get("focus") or role_key.title()).strip(),
+                        "difficulty": str(item.get("difficulty") or "Medium").strip(),
+                        "prep_tip": str(item.get("prep_tip") or PREP_TIPS["default_tech"]).strip(),
+                        "role_track": f"{role_key.title()} (AI)",
+                    })
+                if len(ai_qs) >= 3:
+                    return ai_qs
+
         return selected[:target_count]
 
     @staticmethod
@@ -603,6 +725,35 @@ class InterviewSimulatorService:
 
         overall = round(total / max(1, len(evaluations))) if evaluations else 0
         now = datetime.now(timezone.utc).isoformat()
+        # Optional live Gemini answer evaluation (warmer, deeper, specific technical coaching)
+        eval_mode = "deterministic"
+        if evaluations and any(e["word_count"] > 0 for e in evaluations) and AIProviderService.status()["configured"]:
+            ai_data, meta = AIProviderService.complete_json(
+                f"{SAFETY_PREAMBLE}\nEvaluate each candidate interview answer warmly, constructively, and technically. "
+                "Celebrate what was right and give 1 concrete tip to level up. Return JSON: "
+                "{\"evaluations\": [{\"index\": int, \"score\": int, \"feedback\": string}]}.",
+                f"ROLE: {role_title or 'Software Engineer'}\nLEVEL: {experience_level}\nQA_PAIRS: {json.dumps(qa_pairs[:12])}",
+                validator=lambda d: isinstance(d.get("evaluations"), list),
+                endpoint="/api/interview/evaluate",
+                timeout=24,
+            )
+            if ai_data and meta.get("used_ai"):
+                for ev in ai_data["evaluations"]:
+                    if not isinstance(ev, dict):
+                        continue
+                    idx = ev.get("index")
+                    if isinstance(idx, int) and 0 <= idx < len(evaluations) and evaluations[idx]["word_count"] > 0:
+                        try:
+                            sc = max(0, min(100, int(round(float(ev.get("score", evaluations[idx]["score"]))))))
+                            evaluations[idx]["score"] = sc
+                        except (TypeError, ValueError):
+                            pass
+                        fb = str(ev.get("feedback") or "").strip()
+                        if fb:
+                            evaluations[idx]["feedback"] = fb[:320]
+                overall = round(sum(e["score"] for e in evaluations) / max(1, len(evaluations)))
+                eval_mode = f"ai:{meta['provider']}"
+
         with get_connection() as conn:
             cur = conn.execute(
                 """
@@ -620,5 +771,6 @@ class InterviewSimulatorService:
             "session_id": sid,
             "overall_score": overall,
             "evaluations": evaluations,
+            "mode": eval_mode,
             "disclaimer": "Practice feedback only — never a prediction of actual hiring outcomes.",
         }

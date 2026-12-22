@@ -214,6 +214,7 @@ class JDParsingService:
                 JD_ANALYSIS_SYSTEM,
                 build_jd_analysis_prompt(text),
                 validator=lambda d: isinstance(d, dict) and isinstance(d.get("ats_keywords", []), list),
+                endpoint="/api/jd/parse",
             )
             if ai_result and ai_meta.get("used_ai"):
                 if not parsed["job_title"] and isinstance(ai_result.get("job_title"), str):

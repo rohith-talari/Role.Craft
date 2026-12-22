@@ -160,17 +160,18 @@ def _extract_json_object(raw_text):
     return None
 
 
-def _call_gemini(system_prompt, user_prompt, timeout=20, json_mode=True):
+def _call_gemini(system_prompt, user_prompt, timeout=20, json_mode=True, contents=None, temperature=0.2):
     api_key = _get_gemini_api_key()
     explicit_model = (os.environ.get("GEMINI_MODEL") or "").strip()
     candidates_models = [explicit_model] if explicit_model else list(_GEMINI_FALLBACK_MODELS)
     headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
-    gen_cfg = {"temperature": 0.2}
+    gen_cfg = {"temperature": temperature}
     if json_mode:
         gen_cfg["responseMimeType"] = "application/json"
+    gem_contents = contents if contents else [{"role": "user", "parts": [{"text": user_prompt}]}]
     payload = {
         "system_instruction": {"parts": [{"text": system_prompt}]},
-        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+        "contents": gem_contents,
         "generationConfig": gen_cfg,
     }
 
@@ -202,19 +203,21 @@ def _call_gemini(system_prompt, user_prompt, timeout=20, json_mode=True):
     return text, int(usage.get("promptTokenCount") or 0), int(usage.get("candidatesTokenCount") or 0)
 
 
-def _call_openai(system_prompt, user_prompt, timeout=20, json_mode=True):
+def _call_openai(system_prompt, user_prompt, timeout=20, json_mode=True, messages=None, temperature=0.2):
     api_key = (os.environ.get("OPENAI_API_KEY") or "").strip()
     model = (os.environ.get("OPENAI_MODEL") or _OPENAI_DEFAULT_MODEL).strip()
     base = (os.environ.get("OPENAI_API_BASE") or "https://api.openai.com/v1").rstrip("/")
     url = f"{base}/chat/completions"
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    oa_messages = [{"role": "system", "content": system_prompt}]
+    if messages:
+        oa_messages.extend(messages)
+    else:
+        oa_messages.append({"role": "user", "content": user_prompt})
     payload = {
         "model": model,
-        "temperature": 0.2,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
+        "temperature": temperature,
+        "messages": oa_messages,
     }
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
@@ -287,6 +290,93 @@ def generate_json(
     if endpoint:
         _log_ai_usage(user_id, provider, status["model"], endpoint, 0, 0, last_error, latency_ms)
     return None, {"used_ai": False, "provider": "deterministic", "model": "local-rule-engine", "reason": last_error}
+
+
+def generate_chat_json(
+    system_prompt,
+    messages,
+    validator=None,
+    max_retries=1,
+    timeout=25,
+    temperature=0.45,
+    user_id=None,
+    endpoint="",
+):
+    """
+    True multi-turn structured JSON chat call routed to Gemini (`contents`) or OpenAI (`messages`).
+    Each item in `messages` is {"role": "user" | "assistant", "content": "..."}.
+    """
+    status = get_ai_status()
+    if not status["configured"]:
+        return None, {"used_ai": False, "provider": "deterministic", "model": "local-smart-coach", "reason": "no_api_key"}
+
+    clean_msgs = []
+    for m in (messages or [])[-12:]:
+        if not isinstance(m, dict):
+            continue
+        role = "assistant" if str(m.get("role") or "").lower() in ("assistant", "model", "coach") else "user"
+        content = str(m.get("content") or "").strip()
+        if content:
+            clean_msgs.append({"role": role, "content": content[:2500]})
+    if not clean_msgs:
+        return None, {"used_ai": False, "provider": "deterministic", "model": "local-smart-coach", "reason": "empty_messages"}
+
+    # Gemini requires conversation turns starting with "user"
+    while clean_msgs and clean_msgs[0]["role"] != "user":
+        clean_msgs.pop(0)
+    if not clean_msgs:
+        return None, {"used_ai": False, "provider": "deterministic", "model": "local-smart-coach", "reason": "empty_messages"}
+
+    provider = status["provider"]
+    gem_contents = [
+        {"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]}
+        for m in clean_msgs
+    ]
+
+    last_error = "unknown_error"
+    t0 = time.perf_counter()
+    for attempt in range(max_retries + 1):
+        try:
+            if provider == "gemini":
+                raw, p_tok, c_tok = _call_gemini(
+                    system_prompt, "", timeout=timeout, json_mode=True, contents=gem_contents, temperature=temperature
+                )
+            else:
+                raw, p_tok, c_tok = _call_openai(
+                    system_prompt, "", timeout=timeout, json_mode=True, messages=clean_msgs, temperature=temperature
+                )
+            parsed = _extract_json_object(raw)
+            if parsed is None:
+                last_error = "malformed_json"
+            elif validator and not validator(parsed):
+                last_error = "validation_failed"
+            else:
+                latency_ms = int((time.perf_counter() - t0) * 1000)
+                if endpoint:
+                    _log_ai_usage(user_id, provider, status["model"], endpoint, p_tok, c_tok, "ok", latency_ms)
+                return parsed, {
+                    "used_ai": True,
+                    "provider": provider,
+                    "model": status["model"],
+                    "prompt_tokens": p_tok,
+                    "completion_tokens": c_tok,
+                    "latency_ms": latency_ms,
+                }
+        except requests.HTTPError as exc:
+            code = getattr(getattr(exc, "response", None), "status_code", None)
+            last_error = f"http_{code}" if code else "http_error"
+            if code in (400, 401, 403):
+                break
+        except Exception as exc:
+            last_error = type(exc).__name__
+
+        if attempt < max_retries:
+            time.sleep(0.4 * (2 ** attempt))
+
+    latency_ms = int((time.perf_counter() - t0) * 1000)
+    if endpoint:
+        _log_ai_usage(user_id, provider, status["model"], endpoint, 0, 0, last_error, latency_ms)
+    return None, {"used_ai": False, "provider": "deterministic", "model": "local-smart-coach", "reason": last_error}
 
 
 def embed_texts(texts, timeout=15):

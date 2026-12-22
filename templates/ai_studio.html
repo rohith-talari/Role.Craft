@@ -232,9 +232,12 @@
     <div class="card" id="studio-coach">
       <div class="career-coach-header" style="margin-bottom:0.6rem;">
         <div>
-          <span class="badge badge-cyan">06 &mdash; CONTEXTUAL COACH</span>
+          <span class="badge badge-cyan">06 &mdash; FULL AI COACH</span>
           <h2 style="margin-top:0.35rem; margin-bottom:0.35rem;">AI Career Coach</h2>
-          <p class="hint">Ask about skill gaps, project ideas, resume phrasing, or interview prep grounded in your saved profile and the JD pasted above.</p>
+          <p class="hint">Multi-turn AI mentoring grounded in your profile &amp; target JD &mdash; ask for bullet rewrites, mock interviews, study plans, or cold outreach DMs.</p>
+          <div style="margin-top:0.5rem;">
+            <button type="button" class="btn btn-xs" id="btn-ai-coach-clear">Clear Chat</button>
+          </div>
         </div>
         <img
           src="{{ url_for('static', filename='images/ai-studio/career-coach.webp') }}"
@@ -247,14 +250,16 @@
       </div>
       <div class="ai-coach-thread" id="ai-coach-thread" role="log" aria-live="polite" aria-label="Career Coach conversation">
         <div class="ai-msg ai-msg-coach">
-          Welcome! I'm here to help you put your best foot forward. Ask about your strongest skills, quick growth wins, which projects to highlight, or easy ways to feel confident in interviews.
+          Welcome! I remember your conversation and tailor advice directly to your saved profile and active JD. Ask about your strengths, rewrite a bullet, practice an interview question, draft a recruiter DM, or build a 7-day plan!
         </div>
       </div>
       <div class="ai-chip-row mb-sm" role="group" aria-label="Quick Career Coach prompts">
-        <button type="button" class="btn btn-xs btn-green ai-coach-prompt" data-q="What are my biggest strengths to highlight for this role?">Highlight my strengths</button>
+        <button type="button" class="btn btn-xs btn-green ai-coach-prompt" data-q="What are my biggest strengths to highlight for this role?">Highlight strengths</button>
+        <button type="button" class="btn btn-xs btn-yellow ai-coach-prompt" data-q="Rewrite my strongest project bullet to match this role">Rewrite a bullet</button>
+        <button type="button" class="btn btn-xs btn-blue ai-coach-prompt" data-q="Ask me a realistic mock interview question based on my profile and JD">Mock interview Q</button>
+        <button type="button" class="btn btn-xs ai-coach-prompt" data-q="Draft a short cold outreach DM to a recruiter for this role">Draft cold DM</button>
+        <button type="button" class="btn btn-xs ai-coach-prompt" data-q="Build me a focused 7-day study and prep plan for this role">7-day prep plan</button>
         <button type="button" class="btn btn-xs ai-coach-prompt" data-q="What are my quickest skill-gap wins for this target role?">Quick skill wins</button>
-        <button type="button" class="btn btn-xs ai-coach-prompt" data-q="Which of my projects should I prioritize and how can I make them shine?">Project advice</button>
-        <button type="button" class="btn btn-xs ai-coach-prompt" data-q="How can I prepare confidently for technical interviews for this role?">Interview prep</button>
       </div>
       <form id="ai-coach-form" style="display:flex; gap:0.5rem; flex-wrap:wrap;" aria-label="Ask AI Career Coach">
         <label class="visually-hidden" for="ai-coach-input">Ask Career Coach</label>

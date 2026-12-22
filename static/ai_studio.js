@@ -367,21 +367,81 @@
     }
   }
 
-  function appendCoachMessage(role, text, actionSteps, modeLabel) {
+  var COACH_STORE_KEY = 'rolecraft_coach_history_v1';
+  var coachHistory = [];
+
+  function saveCoachHistory() {
+    try {
+      sessionStorage.setItem(COACH_STORE_KEY, JSON.stringify(coachHistory.slice(-12)));
+    } catch (e) {}
+  }
+
+  function loadCoachHistory() {
+    try {
+      var raw = sessionStorage.getItem(COACH_STORE_KEY);
+      if (!raw) return;
+      var arr = JSON.parse(raw);
+      if (!Array.isArray(arr) || !arr.length) return;
+      coachHistory = arr.slice(-12);
+      coachHistory.forEach(function (item) {
+        if (item.role === 'user') {
+          appendCoachMessage('user', item.content);
+        } else {
+          appendCoachMessage('coach', item.content, item.action_steps || [], item.mode || '', item.example_snippet || '', []);
+        }
+      });
+    } catch (e) {
+      coachHistory = [];
+    }
+  }
+
+  function appendCoachMessage(role, text, actionSteps, modeLabel, exampleSnippet, followUps) {
     var thread = $('ai-coach-thread');
     if (!thread) return;
     var msg = el('div', { className: 'ai-msg ' + (role === 'user' ? 'ai-msg-user' : 'ai-msg-coach') });
     if (modeLabel) {
-      msg.appendChild(el('span', { className: 'badge badge-black', style: 'margin-bottom:0.35rem;' }, modeLabel));
+      var badgeCls = modeLabel.indexOf('ai:') === 0 ? 'badge-green' : 'badge-black';
+      var niceLabel = modeLabel.indexOf('ai:') === 0 ? 'Live ' + modeLabel.replace('ai:', '').toUpperCase() : 'Local Smart Coach';
+      msg.appendChild(el('span', { className: 'badge ' + badgeCls, style: 'margin-bottom:0.4rem; display:inline-block;' }, niceLabel));
     }
     msg.appendChild(el('div', null, text));
     if (Array.isArray(actionSteps) && actionSteps.length) {
-      var ul = el('ul', { style: 'margin:0.4rem 0 0 1.15rem; font-size:0.85rem;' });
+      var ul = el('ul', { style: 'margin:0.45rem 0 0 1.2rem; font-size:0.86rem; line-height:1.5;' });
       actionSteps.forEach(function (st) { ul.appendChild(el('li', null, st)); });
       msg.appendChild(ul);
     }
+    if (exampleSnippet) {
+      var snipWrap = el('div', { className: 'ai-coach-snippet' });
+      var snipHead = el('div', { className: 'ai-coach-snippet-head' });
+      snipHead.appendChild(el('span', { className: 'hint', style: 'font-weight:700;' }, 'Copy-ready snippet'));
+      var copyBtn = el('button', { type: 'button', className: 'btn btn-xs btn-yellow' }, 'Copy');
+      copyBtn.addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(exampleSnippet).then(function () {
+            copyBtn.textContent = 'Copied!';
+            setTimeout(function () { copyBtn.textContent = 'Copy'; }, 1500);
+          }).catch(function () { toast('Select and copy snippet manually.', 'info'); });
+        } else {
+          toast('Select and copy snippet manually.', 'info');
+        }
+      });
+      snipHead.appendChild(copyBtn);
+      snipWrap.appendChild(snipHead);
+      snipWrap.appendChild(el('pre', { className: 'ai-coach-snippet-body' }, exampleSnippet));
+      msg.appendChild(snipWrap);
+    }
+    if (Array.isArray(followUps) && followUps.length) {
+      var fuRow = el('div', { className: 'ai-chip-row', style: 'margin-top:0.55rem;' });
+      followUps.forEach(function (fp) {
+        var chip = el('button', { type: 'button', className: 'btn btn-xs' }, fp);
+        chip.addEventListener('click', function () { sendCoach(fp); });
+        fuRow.appendChild(chip);
+      });
+      msg.appendChild(fuRow);
+    }
     thread.appendChild(msg);
     thread.scrollTop = thread.scrollHeight;
+    return msg;
   }
 
   async function sendCoach(question) {
@@ -389,14 +449,48 @@
     if (!q) return;
     appendCoachMessage('user', q);
     if ($('ai-coach-input')) $('ai-coach-input').value = '';
+
+    var thread = $('ai-coach-thread');
+    var thinking = el('div', { className: 'ai-msg ai-msg-coach ai-msg-thinking', 'aria-live': 'polite' }, 'Thinking with your profile & JD...');
+    if (thread) {
+      thread.appendChild(thinking);
+      thread.scrollTop = thread.scrollHeight;
+    }
+
+    var historySnapshot = coachHistory.map(function (h) {
+      return { role: h.role, content: h.content };
+    });
+
     var p = jdPayload();
     var data = await postJson('/api/ai/career-coach', {
       question: q,
       job_description: p.job_description,
-      target_role: p.target_role
+      target_role: p.target_role,
+      company: p.company,
+      career_stage: p.career_stage,
+      history: historySnapshot
     }, $('btn-ai-coach-send'));
+
+    if (thinking && thinking.parentNode) thinking.parentNode.removeChild(thinking);
+
     if (data && data.reply) {
-      appendCoachMessage('coach', data.reply, data.action_steps || [], data.mode || 'deterministic');
+      coachHistory.push({ role: 'user', content: q });
+      coachHistory.push({
+        role: 'assistant',
+        content: data.reply,
+        action_steps: data.action_steps || [],
+        example_snippet: data.example_snippet || '',
+        mode: data.mode || 'deterministic'
+      });
+      saveCoachHistory();
+      appendCoachMessage(
+        'coach',
+        data.reply,
+        data.action_steps || [],
+        data.mode || 'deterministic',
+        data.example_snippet || '',
+        data.follow_up_prompts || []
+      );
     }
   }
 
@@ -587,6 +681,19 @@
       });
     }
 
+    if ($('btn-ai-coach-clear')) {
+      $('btn-ai-coach-clear').addEventListener('click', function () {
+        coachHistory = [];
+        try { sessionStorage.removeItem(COACH_STORE_KEY); } catch (e) {}
+        var thread = $('ai-coach-thread');
+        if (thread) {
+          clear(thread);
+          thread.appendChild(el('div', { className: 'ai-msg ai-msg-coach' }, 'Fresh chat started! Ask about your strengths, rewrite a bullet, practice an interview question, draft a cold DM, or build a 7-day plan.'));
+        }
+        toast('Career Coach chat cleared.', 'info');
+      });
+    }
+
     document.querySelectorAll('.ai-coach-prompt').forEach(function (chip) {
       chip.addEventListener('click', function () {
         sendCoach(chip.getAttribute('data-q'));
@@ -596,6 +703,7 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     bindEvents();
+    loadCoachHistory();
     ensureMasterProfile();
     loadVersions();
   });

@@ -1182,6 +1182,9 @@ def api_ai_career_coach():
             profile=profile,
             jd_text=payload.get("job_description") or payload.get("jd_text") or "",
             target_role=payload.get("target_role") or "",
+            company=payload.get("company") or "",
+            career_stage=payload.get("career_stage") or "fresher",
+            history=payload.get("history") if isinstance(payload.get("history"), list) else [],
             user_id=uid,
         )
     except ValueError as exc:

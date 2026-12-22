@@ -3360,6 +3360,32 @@ main,
   color: var(--text);
   border-left: 4px solid var(--purple);
 }
+.studio-wrap .ai-msg-thinking {
+  opacity: 0.78;
+  font-style: italic;
+}
+.studio-wrap .ai-coach-snippet {
+  margin-top: 0.6rem;
+  background: var(--studio-card-sub);
+  border: var(--studio-border);
+  border-left: 4px solid var(--green);
+  padding: 0.6rem 0.75rem;
+}
+.studio-wrap .ai-coach-snippet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+.studio-wrap .ai-coach-snippet-body {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--text);
+}
 .studio-wrap .ai-dim-row {
   margin-bottom: 0.7rem;
 }

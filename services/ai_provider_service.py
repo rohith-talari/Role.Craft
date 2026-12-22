@@ -5,7 +5,7 @@ and privacy-safe usage metrics.
 """
 
 from db import get_connection, init_db
-from services.ai_client import check_rate_limit, embed_texts, generate_json, get_ai_status
+from services.ai_client import check_rate_limit, embed_texts, generate_chat_json, generate_json, get_ai_status
 
 
 class AIProviderService:
@@ -28,6 +28,18 @@ class AIProviderService:
             user_id=user_id,
             endpoint=endpoint,
             timeout=timeout,
+        )
+
+    @staticmethod
+    def chat_json(system_prompt, messages, validator=None, user_id=None, endpoint="", timeout=25, temperature=0.45):
+        return generate_chat_json(
+            system_prompt,
+            messages,
+            validator=validator,
+            user_id=user_id,
+            endpoint=endpoint,
+            timeout=timeout,
+            temperature=temperature,
         )
 
     @staticmethod

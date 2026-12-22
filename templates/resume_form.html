@@ -503,10 +503,26 @@
         </form>
       </div>
 
-      <!-- RIGHT COLUMN: STICKY LIVE PREVIEW + EFFECTIVENESS PANEL -->
-      <aside class="studio-preview-col" id="score-panel-anchor" aria-label="Live preview and resume score">
+      <!-- RIGHT COLUMN: STICKY LIVE PREVIEW (TOP) + EFFECTIVENESS PANEL (BOTTOM) -->
+      <aside class="studio-preview-col" aria-label="Live preview and resume score">
+        <!-- LIVE RESUME PAPER PREVIEW -->
+        <div id="live-preview-anchor">
+          <div class="preview-toolbar no-print">
+            <span class="section-label" style="margin:0;">Live A4 Preview</span>
+            <div class="preview-toolbar-actions">
+              <button type="button" class="btn btn-xs" id="btn-toggle-zoom" aria-pressed="false">Zoom +</button>
+              <button type="submit" class="btn btn-xs btn-green" form="resume-form" formaction="/generate_pdf">PDF</button>
+              <button type="submit" class="btn btn-xs btn-yellow" form="resume-form" formaction="/generate_docx">DOCX</button>
+              <button type="button" class="btn btn-xs" id="btn-print-preview">Print</button>
+            </div>
+          </div>
+          <div class="preview-frame" id="preview-frame">
+            <div class="resume-paper rp-neubrutalist" id="live-preview"></div>
+          </div>
+        </div>
+
         <!-- LIVE EFFECTIVENESS PANEL -->
-        <div class="card score-panel">
+        <div class="card score-panel" id="score-panel-anchor">
           <div class="score-header">
             <div class="score-box is-low" id="score-box">
               <span class="score-num" id="score-num">0</span>
@@ -540,22 +556,6 @@
             <div class="ats-dim-list" id="ats-breakdown-list"></div>
             <p class="hint mt-xs">Internal heuristic estimate &mdash; not a guaranteed score from any ATS vendor.</p>
           </details>
-        </div>
-
-        <!-- LIVE RESUME PAPER PREVIEW -->
-        <div id="live-preview-anchor">
-          <div class="preview-toolbar no-print">
-            <span class="section-label" style="margin:0;">Live A4 Preview</span>
-            <div class="preview-toolbar-actions">
-              <button type="button" class="btn btn-xs" id="btn-toggle-zoom" aria-pressed="false">Zoom +</button>
-              <button type="submit" class="btn btn-xs btn-green" form="resume-form" formaction="/generate_pdf">PDF</button>
-              <button type="submit" class="btn btn-xs btn-yellow" form="resume-form" formaction="/generate_docx">DOCX</button>
-              <button type="button" class="btn btn-xs" id="btn-print-preview">Print</button>
-            </div>
-          </div>
-          <div class="preview-frame" id="preview-frame">
-            <div class="resume-paper rp-neubrutalist" id="live-preview"></div>
-          </div>
         </div>
       </aside>
     </div>

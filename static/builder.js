@@ -1251,7 +1251,7 @@
     });
   }
 
-  // Live Gemini AI Suggestions inside Resume Effectiveness Panel
+  // Live AI Suggestions inside Resume Effectiveness Panel
   var effTipsBtn = document.getElementById('btn-ai-effectiveness-tips');
   var effTipsOut = document.getElementById('ai-effectiveness-output');
   if (effTipsBtn && effTipsOut) {
@@ -1263,7 +1263,7 @@
       effTipsBtn.setAttribute('aria-busy', 'true');
       effTipsBtn.textContent = 'Analyzing...';
       effTipsOut.hidden = false;
-      effTipsOut.replaceChildren(el('div', 'hint', 'Asking Gemini AI for tailored suggestions based on your current draft...'));
+      effTipsOut.replaceChildren(el('div', 'hint', 'Analyzing your draft for tailored AI suggestions...'));
 
       fetch('/api/ai/effectiveness-tips', {
         method: 'POST',
@@ -1285,8 +1285,7 @@
           var d = res.body;
           var headRow = el('div', 'eff-ai-head');
           var isLive = d.mode && d.mode.indexOf('ai:') === 0;
-          headRow.append(el('span', 'badge ' + (isLive ? 'badge-green' : 'badge-black'), isLive ? 'Live ' + d.mode.replace('ai:', '').toUpperCase() : 'Local Smart Tips'));
-          if (d.model && isLive) headRow.append(el('span', 'hint', d.model));
+          headRow.append(el('span', 'badge ' + (isLive ? 'badge-green' : 'badge-black'), isLive ? 'Rolecraft AI' : 'Local Smart Tips'));
           effTipsOut.append(headRow);
 
           if (d.headline) {
@@ -1312,7 +1311,7 @@
             list.append(card);
           });
           effTipsOut.append(list);
-          if (window.showToast) window.showToast(isLive ? 'Gemini AI suggestions ready!' : 'Smart resume tips ready!', 'success');
+          if (window.showToast) window.showToast(isLive ? 'AI suggestions ready!' : 'Smart resume tips ready!', 'success');
         })
         .catch(function () {
           effTipsOut.replaceChildren(el('div', 'hint', 'Network error while requesting AI suggestions. Please try again.'));

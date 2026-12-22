@@ -10,9 +10,9 @@
         <span class="badge badge-yellow">AI Resume Studio</span>
         <span class="badge {{ 'badge-green' if ai_status.configured else 'badge-black' }}" id="ai-provider-badge">
           {% if ai_status.configured %}
-            Live AI: {{ ai_status.provider|upper }} ({{ ai_status.model }})
+            Rolecraft AI: Live
           {% else %}
-            Local Rule Engine (No API Key Configured)
+            Local Smart Engine
           {% endif %}
         </span>
       </div>
@@ -26,7 +26,7 @@
   <div class="container container-wide" style="display:flex; flex-direction:column; gap:1.25rem;">
     {% if not ai_status.configured %}
     <div class="nb-alert nb-alert-ok" role="status">
-      <strong>Local Smart Engine Ready:</strong> You can analyze JDs, optimize sections, check facts, score ATS fit, and chat with the Career Coach right away! Live Gemini rewriting and embeddings turn on automatically whenever <code>GEMINI_API_KEY</code> is active on the server.
+      <strong>Local Smart Engine Ready:</strong> You can analyze JDs, optimize sections, check facts, score ATS fit, and chat with the Career Coach right away! Live cloud AI turns on automatically once configured.
     </div>
     {% endif %}
 

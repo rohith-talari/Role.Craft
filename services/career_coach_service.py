@@ -248,5 +248,5 @@ class CareerCoachService:
             "mode": "deterministic",
             "model": "local-smart-coach",
             "fallback_reason": fallback_reason,
-            "note": "Live Gemini multi-turn coaching activates automatically whenever GEMINI_API_KEY is active on the server.",
+            "note": "Rolecraft AI cloud coaching activates automatically when configured on the server.",
         }

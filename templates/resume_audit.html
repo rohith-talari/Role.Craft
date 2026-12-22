@@ -32,7 +32,7 @@
             <div class="page-intro-copy">
               <span class="section-label" style="margin-bottom:0.25rem;">01 &mdash; Audit Inputs</span>
               <div class="card-title">Resume &amp; Target Job Description</div>
-              <span class="badge mt-xs" id="audit-ai-badge">{{ 'AI: ' + ai_status.provider if ai_status and ai_status.configured else 'Local Heuristic' }}</span>
+              <span class="badge mt-xs" id="audit-ai-badge">{{ 'Rolecraft AI' if ai_status and ai_status.configured else 'Local Heuristic' }}</span>
             </div>
             <img
               src="{{ url_for('static', filename='images/pages/resume-audit.webp') }}"

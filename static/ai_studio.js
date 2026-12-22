@@ -112,6 +112,13 @@
     }
   }
 
+  function friendlyMode(raw) {
+    var s = String(raw || '').toLowerCase();
+    if (s.indexOf('ai:') === 0 || s.indexOf('embeddings:') === 0 || s === 'hybrid' || s === 'ai') return 'Rolecraft AI';
+    if (s === 'lexical_cosine') return 'Semantic Engine';
+    return 'Local Smart Engine';
+  }
+
   function renderAnalysis(data) {
     var out = $('ai-analysis-output');
     var empty = $('ai-analysis-empty');
@@ -127,7 +134,7 @@
     var head = el('div', { style: 'display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center; margin-bottom:0.85rem;' });
     head.appendChild(el('span', { className: 'badge badge-black' }, 'Role: ' + (jd.job_title || 'General Role')));
     if (jd.company) head.appendChild(el('span', { className: 'badge badge-yellow' }, jd.company));
-    head.appendChild(el('span', { className: 'badge badge-green' }, 'Engine: ' + (data.mode || 'deterministic')));
+    head.appendChild(el('span', { className: 'badge badge-green' }, 'Engine: ' + friendlyMode(data.mode)));
     if (data.truncated) head.appendChild(el('span', { className: 'badge badge-orange' }, 'Long JD Trimmed'));
     out.appendChild(head);
 
@@ -162,7 +169,7 @@
     var num = el('span', { className: 'badge badge-yellow', style: 'font-size:1.35rem; padding:0.4rem 0.75rem;' }, Math.round(report.overall_score || 0) + ' / 100');
     var info = el('div');
     info.appendChild(el('div', { className: 'nb-label' }, report.label || 'Compatibility Estimate'));
-    info.appendChild(el('div', { className: 'hint' }, 'Stage: ' + (report.career_stage || 'fresher') + ' · Similarity: ' + (report.similarity_mode || 'lexical_cosine') + ' (' + (report.semantic_similarity || 0) + '%)'));
+    info.appendChild(el('div', { className: 'hint' }, 'Stage: ' + (report.career_stage || 'fresher') + ' · Similarity: ' + friendlyMode(report.similarity_mode) + ' (' + (report.semantic_similarity || 0) + '%)'));
     scoreBox.append(num, info);
     top.appendChild(scoreBox);
     out.appendChild(top);
@@ -231,7 +238,7 @@
 
     var head = el('div', { style: 'display:flex; flex-wrap:wrap; gap:0.5rem; align-items:center; margin-bottom:0.55rem;' });
     head.appendChild(el('span', { className: 'badge badge-yellow' }, title));
-    head.appendChild(el('span', { className: 'badge badge-black' }, 'Mode: ' + (mode || 'deterministic')));
+    head.appendChild(el('span', { className: 'badge badge-black' }, 'Mode: ' + friendlyMode(mode)));
     head.appendChild(renderFactBadge(blockedIssues));
     out.appendChild(head);
 
@@ -297,7 +304,7 @@
       var row = el('div', { className: 'ai-version-row' });
       var meta = el('div');
       meta.appendChild(el('div', { className: 'nb-label' }, v.version_name || 'Untitled Version'));
-      var sub = (v.target_job_title || 'General') + (v.company ? ' · ' + v.company : '') + ' · ATS ' + Math.round(v.ats_score || 0) + '/100 · ' + (v.optimization_mode || 'manual');
+      var sub = (v.target_job_title || 'General') + (v.company ? ' · ' + v.company : '') + ' · ATS ' + Math.round(v.ats_score || 0) + '/100 · ' + friendlyMode(v.optimization_mode);
       meta.appendChild(el('div', { className: 'hint' }, sub));
       row.appendChild(meta);
 
@@ -401,7 +408,7 @@
     var msg = el('div', { className: 'ai-msg ' + (role === 'user' ? 'ai-msg-user' : 'ai-msg-coach') });
     if (modeLabel) {
       var badgeCls = modeLabel.indexOf('ai:') === 0 ? 'badge-green' : 'badge-black';
-      var niceLabel = modeLabel.indexOf('ai:') === 0 ? 'Live ' + modeLabel.replace('ai:', '').toUpperCase() : 'Local Smart Coach';
+      var niceLabel = modeLabel.indexOf('ai:') === 0 ? 'Rolecraft AI' : 'Local Smart Coach';
       msg.appendChild(el('span', { className: 'badge ' + badgeCls, style: 'margin-bottom:0.4rem; display:inline-block;' }, niceLabel));
     }
     msg.appendChild(el('div', null, text));

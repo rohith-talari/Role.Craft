@@ -19,8 +19,9 @@ from services.skill_matching_service import SkillMatchingService
 
 COACH_SYSTEM = (
     f"{SAFETY_PREAMBLE}\n"
-    "You are RoleCraft AI Career Coach. Give concise, practical, truthful career advice "
-    "grounded strictly in the candidate's verified profile and target job description. "
+    "You are RoleCraft AI Career Coach — warm, optimistic, practical, and encouraging. "
+    "Always open by highlighting a real strength from the candidate's verified profile before suggesting "
+    "simple, confidence-building next steps. Never fabricate skills or metrics. "
     "Return JSON: {\"reply\": string, \"action_steps\": string[]}."
 )
 
@@ -73,49 +74,64 @@ class CareerCoachService:
         projects = p.get("projects") or []
 
         steps = []
-        if any(w in ql for w in ("gap", "missing", "learn", "roadmap", "skill")):
+        if any(w in ql for w in ("strength", "good", "strong", "highlight", "best", "proud")):
+            top_sk = ", ".join((exact or skills or ["problem-solving"])[:5])
+            top_proj = projects[0].get("name", "") if projects else ""
+            reply = (
+                f"You have a great foundation for {role}! Your strongest verified signals are {top_sk}"
+                + (f" — especially backed by your project '{top_proj}'." if top_proj else ".")
+                + " Lead with those right at the top of your summary so recruiters spot your fit in seconds."
+            )
+            steps = [
+                "Move your highest-matching skills to the very front of your Skills section.",
+                "Feature your most role-relevant project first with a crisp outcome line.",
+                "Echo 2–3 exact role terms naturally in your opening summary sentence.",
+            ]
+        elif any(w in ql for w in ("gap", "missing", "learn", "roadmap", "skill")):
             if missing:
-                reply = f"For {role}, your verified profile already covers {', '.join(exact[:5]) or 'core foundations'}. The top gaps flagged in the target JD are: {', '.join(missing[:6])}."
-                steps = [f"Study fundamentals of {s} and build a small demo proving it." for s in missing[:3]]
+                reply = (
+                    f"Great news: for {role}, you already bring {', '.join(exact[:5]) or 'solid core foundations'}. "
+                    f"Think of {', '.join(missing[:5])} as high-impact growth opportunities — even one small project or hands-on demo makes a big difference!"
+                )
+                steps = [f"Pick up the essentials of {s} and build a quick portfolio example." for s in missing[:3]]
             else:
-                reply = f"You currently list {len(skills)} skills ({', '.join(skills[:6]) or 'none yet'}). Paste a full target Job Description above so I can pinpoint exact mandatory skill gaps for {role}."
-                steps = ["Paste a target JD in the AI Studio to calculate exact gaps.", "Link each key skill to at least one project bullet."]
+                reply = f"You already showcase {len(skills)} verified skill(s) ({', '.join(skills[:6]) or 'ready to add more!'}). Paste a target Job Description above and I'll spotlight your closest matches and fastest wins for {role}."
+                steps = ["Click 'Try Sample JD' or paste a target role to see your strongest matches.", "Tie each top skill to at least one project or experience bullet."]
         elif any(w in ql for w in ("project", "build", "portfolio")):
             if projects:
-                reply = f"You have {len(projects)} project(s) listed ({', '.join(pr.get('name','') for pr in projects[:3] if pr.get('name'))}). Tailor each description by highlighting architecture, stack choices, and verified outcomes."
+                reply = f"You already have {len(projects)} great project(s) to showcase ({', '.join(pr.get('name','') for pr in projects[:3] if pr.get('name'))})! A quick polish highlighting architecture, tools, and your exact contribution will make them shine even brighter."
             else:
-                reply = f"Add 2–3 hands-on projects targeted at {role} showing end-to-end engineering (data/storage, API or UI, testing, and deployment)."
+                reply = f"Even 2 focused projects tailored to {role} can give you a huge edge! Start small with something real showing API/UI flow, clean structure, and live deployment."
             steps = [
-                f"Prioritize projects mentioning {', '.join(exact[:3]) or 'your strongest core stack'}.",
-                "Explain one technical trade-off or bottleneck you actually solved.",
-                "Include live demo or GitHub README with setup instructions.",
+                f"Put projects using {', '.join(exact[:3]) or 'your strongest core stack'} right at the top.",
+                "Highlight one real technical challenge you solved and what you learned.",
+                "Share a live demo or clean GitHub README so reviewers can explore easily.",
             ]
         elif any(w in ql for w in ("interview", "prepare", "question")):
-            reply = f"To prepare for {role} interviews, practice explaining your {projects[0].get('name', 'strongest project') if projects else 'core projects'} and review core concepts in {', '.join((exact or skills or ['DSA', 'SQL'])[:4])}."
+            reply = f"You're closer than you think for {role} interviews! Lead confidently with your {projects[0].get('name', 'favorite project') if projects else 'hands-on builds'} and refresh core ideas across {', '.join((exact or skills or ['DSA', 'SQL'])[:4])}."
             steps = [
-                "Use the Career Hub Interview Simulator (8 or 12 questions) for your exact role track.",
-                "Prepare 3 STAR stories covering a hard bug, teamwork, and ownership.",
-                "Review every bullet on your resume so you can defend each claim deeply.",
+                "Practice 5–8 role-specific rounds inside the Career Hub Interview Simulator.",
+                "Keep 3 short STAR stories ready (a tricky bug, teamwork win, and proud build).",
+                "Walk through each resume bullet aloud so every detail feels effortless.",
             ]
         else:
             reply = (
-                f"Based on your profile ({len(skills)} skills, {len(projects)} project(s), {len(p.get('experience') or [])} experience entries) "
-                f"and target role '{role}', focus first on aligning your summary, top skills, and most relevant project bullets "
-                f"{'with ' + ', '.join(exact[:4]) if exact else 'with clear technical specifics'}."
+                f"You're building strong momentum for '{role}' with {len(skills)} skill(s), {len(projects)} project(s), and {len(p.get('experience') or [])} experience entry/entries! "
+                f"Aligning your summary and top project bullets {'around ' + ', '.join(exact[:4]) if exact else 'with clear technical highlights'} is the fastest way to stand out."
             )
             steps = [
-                "Run Analyze Job Description to separate mandatory vs preferred skills.",
-                "Use Optimize Resume to reorder verified skills and projects without fabricating facts.",
-                "Verify every rewritten line passes the Fact Validator before exporting PDF/DOCX.",
+                "Analyze a target JD to celebrate your matches and spot quick wins.",
+                "Use Optimize Resume to surface your strongest verified skills and projects first.",
+                "Review the Fact Guard badge, then export your crisp PDF or DOCX.",
             ]
 
         if missing and len(steps) < 4:
-            steps.append(f"Avoid listing unverified missing skills ({', '.join(missing[:3])}) until you have practiced them.")
+            steps.append(f"Keep your resume rock-solid: add {', '.join(missing[:3])} once you've tried them hands-on.")
 
         return {
             "reply": reply,
             "action_steps": steps[:5],
             "mode": "deterministic",
-            "model": "local-rule-engine",
-            "note": "Set GEMINI_API_KEY (or OPENAI_API_KEY) on the server for conversational LLM coaching.",
+            "model": "local-smart-coach",
+            "note": "Live Gemini coaching activates automatically whenever GEMINI_API_KEY is configured on the server.",
         }

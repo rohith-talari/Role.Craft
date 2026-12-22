@@ -458,8 +458,9 @@
               <div class="action-bar">
                 <button type="button" class="btn btn-sm btn-blue" id="btn-analyze-jd">Analyze JD &amp; Match</button>
                 <button type="button" class="btn btn-sm btn-green" id="btn-optimize-jd">Optimize Resume for JD</button>
+                <a href="{{ url_for('ai_studio_page') }}" class="btn btn-sm btn-yellow">Open AI Studio &rarr;</a>
                 <button type="button" class="btn btn-sm" id="btn-restore-master" hidden>Restore Master Profile</button>
-                <span class="badge" id="ai-mode-badge">{{ 'AI: ' + ai_status.provider if ai_status and ai_status.configured else 'Engine: Local Heuristic' }}</span>
+                <span class="badge" id="ai-mode-badge">{{ 'AI: ' + ai_status.provider if ai_status and ai_status.configured else 'Engine: Local Smart Mode' }}</span>
               </div>
               <div id="jd-intelligence-report" class="intel-panel" hidden></div>
             </div>

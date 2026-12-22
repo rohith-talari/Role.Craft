@@ -25,8 +25,8 @@
 <section class="studio-wrap">
   <div class="container container-wide" style="display:flex; flex-direction:column; gap:1.25rem;">
     {% if not ai_status.configured %}
-    <div class="nb-alert nb-alert-warn">
-      <strong>Transparent Engine Mode:</strong> <code>GEMINI_API_KEY</code> is not configured on this environment yet. Deterministic skill extraction, fact validation, lexical-cosine ATS scoring, and grounded coaching are active. Add <code>GEMINI_API_KEY</code> (or <code>OPENAI_API_KEY</code>) in Vercel environment variables to enable live LLM rewriting and dense embeddings.
+    <div class="nb-alert nb-alert-ok" role="status">
+      <strong>Local Smart Engine Ready:</strong> You can analyze JDs, optimize sections, check facts, score ATS fit, and chat with the Career Coach right away! Live Gemini rewriting and embeddings turn on automatically whenever <code>GEMINI_API_KEY</code> is active on the server.
     </div>
     {% endif %}
 
@@ -103,13 +103,15 @@
 
       <div class="field">
         <label class="nb-label" for="ai-jd-text">Complete Job Description</label>
-        <textarea class="nb-textarea" id="ai-jd-text" rows="7" placeholder="Paste the full job description here (requirements, responsibilities, preferred skills, education)..."></textarea>
+        <textarea class="nb-textarea" id="ai-jd-text" rows="7" aria-describedby="ai-jd-shortcut-hint" placeholder="Paste the full job description here (requirements, responsibilities, preferred skills, education)..."></textarea>
+        <span class="hint" id="ai-jd-shortcut-hint">Tip: Press <strong>Ctrl + Enter</strong> (or <strong>Cmd + Enter</strong>) to analyze instantly, or click <strong>Try Sample JD</strong> below to test right away.</span>
       </div>
 
       <div class="ai-btn-row">
         <button type="button" class="btn btn-primary" id="btn-ai-analyze-jd">Analyze Job Description</button>
         <button type="button" class="btn btn-yellow" id="btn-ai-optimize-full">Optimize Resume</button>
         <button type="button" class="btn btn-green" id="btn-ai-save-version">Generate &amp; Save Version</button>
+        <button type="button" class="btn btn-sm btn-blue" id="btn-ai-sample-jd">Try Sample JD</button>
         <button type="button" class="btn btn-sm" id="btn-ai-clear-jd">Clear</button>
       </div>
       <div id="ai-status-msg" class="hint" style="margin-top:0.65rem;" role="status" aria-live="polite"></div>
@@ -243,19 +245,20 @@
           onerror="this.style.display='none'"
         >
       </div>
-      <div class="ai-coach-thread" id="ai-coach-thread" role="log" aria-live="polite">
+      <div class="ai-coach-thread" id="ai-coach-thread" role="log" aria-live="polite" aria-label="Career Coach conversation">
         <div class="ai-msg ai-msg-coach">
-          Ask me anything about your target role, missing skills, which projects to prioritize, or how to prepare for interviews.
+          Welcome! I'm here to help you put your best foot forward. Ask about your strongest skills, quick growth wins, which projects to highlight, or easy ways to feel confident in interviews.
         </div>
       </div>
-      <div class="ai-chip-row mb-sm">
-        <button type="button" class="btn btn-xs ai-coach-prompt" data-q="What are my biggest skill gaps for this target role?">Skill gaps?</button>
-        <button type="button" class="btn btn-xs ai-coach-prompt" data-q="Which of my projects should I prioritize and how can I improve them?">Project advice</button>
-        <button type="button" class="btn btn-xs ai-coach-prompt" data-q="How should I prepare for technical interviews for this role?">Interview prep</button>
+      <div class="ai-chip-row mb-sm" role="group" aria-label="Quick Career Coach prompts">
+        <button type="button" class="btn btn-xs btn-green ai-coach-prompt" data-q="What are my biggest strengths to highlight for this role?">Highlight my strengths</button>
+        <button type="button" class="btn btn-xs ai-coach-prompt" data-q="What are my quickest skill-gap wins for this target role?">Quick skill wins</button>
+        <button type="button" class="btn btn-xs ai-coach-prompt" data-q="Which of my projects should I prioritize and how can I make them shine?">Project advice</button>
+        <button type="button" class="btn btn-xs ai-coach-prompt" data-q="How can I prepare confidently for technical interviews for this role?">Interview prep</button>
       </div>
-      <form id="ai-coach-form" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-        <label class="skip-link" for="ai-coach-input">Ask Career Coach</label>
-        <input class="nb-input" id="ai-coach-input" placeholder="Ask a question about your resume, skill gaps, or target role..." style="flex:1; min-width:220px;">
+      <form id="ai-coach-form" style="display:flex; gap:0.5rem; flex-wrap:wrap;" aria-label="Ask AI Career Coach">
+        <label class="visually-hidden" for="ai-coach-input">Ask Career Coach</label>
+        <input class="nb-input" id="ai-coach-input" placeholder="Ask anything about your strengths, resume, or target role..." style="flex:1; min-width:220px;">
         <button type="submit" class="btn btn-primary" id="btn-ai-coach-send">Send</button>
       </form>
     </div>

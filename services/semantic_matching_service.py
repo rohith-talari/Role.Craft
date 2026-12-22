@@ -208,7 +208,11 @@ class SemanticMatchingService:
         kw_pts = round(kw_ratio * weights["role_keywords"], 1)
 
         overall = round(min(100.0, skill_pts + exp_pts + resp_pts + edu_pts + proj_pts + kw_pts), 1)
-        label = "Strong Match" if overall >= 78 else ("Good Fit — Polish Gaps" if overall >= 55 else "Needs Targeted Tailoring")
+        label = (
+            "Strong Match — Ready to Stand Out!"
+            if overall >= 78
+            else ("Great Foundation — Easy Wins Ahead" if overall >= 55 else "Solid Starting Point — Easy to Tailor")
+        )
 
         # Evidence per matched skill
         evidence = [
@@ -221,15 +225,15 @@ class SemanticMatchingService:
 
         recs = []
         if missing_mandatory:
-            recs.append(f"Mandatory skills not detected in profile: {', '.join(missing_mandatory[:5])}. Add only if you genuinely have experience with them.")
+            recs.append(f"Quick wins to build or highlight: {', '.join(missing_mandatory[:5])}. Add any you've already practiced so recruiters don't miss them.")
         if missing_preferred:
-            recs.append(f"Preferred skills to consider learning or highlighting: {', '.join(missing_preferred[:4])}.")
+            recs.append(f"Bonus skills that can give you an extra edge: {', '.join(missing_preferred[:4])}.")
         if proj_count < 2:
-            recs.append("Add at least 2 role-aligned projects detailing stack, architecture, and verified outcomes.")
+            recs.append("Adding 2+ role-aligned projects (stack, what you built, and real outcome) is one of the fastest ways to boost confidence and fit.")
         if stage in ("student", "fresher", "intern"):
-            recs.append(f"Using {stage}-friendly rubric: strong projects and coursework carry fair weight alongside internships.")
+            recs.append(f"Using our {stage}-friendly rubric: your hands-on projects and coursework shine right alongside internships.")
         if not recs:
-            recs.append("Strong factual alignment across skills, projects, and JD responsibilities.")
+            recs.append("Fantastic alignment across your skills, projects, and JD responsibilities — you're in great shape to apply!")
 
         return {
             "overall_score": overall,

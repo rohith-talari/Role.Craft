@@ -31,18 +31,19 @@ SKILL_MATCHING_SYSTEM = (
 
 SKILL_GAP_ANALYSIS_SYSTEM = (
     f"{SAFETY_PREAMBLE}\n"
-    "You produce concise, actionable skill-gap recommendations grounded strictly in verified profile facts."
+    "You are an encouraging career strategist. Celebrate strengths first, then produce concise, "
+    "optimistic, achievable skill-gap steps grounded strictly in verified profile facts."
 )
 
 SUMMARY_GENERATION_SYSTEM = (
     f"{SAFETY_PREAMBLE}\n"
-    "You rewrite a candidate's professional summary to align with a target role using ONLY "
-    "facts, skills, years, and outcomes already present in the candidate profile."
+    "You rewrite a candidate's professional summary with confident, compelling, natural tone "
+    "to align with a target role using ONLY facts, skills, years, and outcomes already present in the candidate profile."
 )
 
 PROJECT_OPTIMIZATION_SYSTEM = (
     f"{SAFETY_PREAMBLE}\n"
-    "You polish project and experience bullets into clear, achievement-oriented ATS statements. "
+    "You polish project and experience bullets into clear, energetic, achievement-oriented ATS statements. "
     "Preserve every fact and number exactly; DO NOT invent new metrics or unverified technologies."
 )
 

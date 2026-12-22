@@ -79,7 +79,11 @@
 
   async function postJson(url, body, btn) {
     var origText = btn ? btn.textContent : '';
-    if (btn) { btn.disabled = true; btn.textContent = 'Working...'; }
+    if (btn) {
+      btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+      btn.textContent = 'Working...';
+    }
     try {
       var res = await fetch(url, {
         method: 'POST',
@@ -100,7 +104,11 @@
       setStatus('Network error. Please retry.', true);
       return null;
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = origText; }
+      if (btn) {
+        btn.disabled = false;
+        btn.setAttribute('aria-busy', 'false');
+        btn.textContent = origText;
+      }
     }
   }
 
@@ -124,10 +132,10 @@
     out.appendChild(head);
 
     var grid = el('div', { className: 'ai-compare-grid' });
-    grid.appendChild(chipGroup('Mandatory Skills', tiers.mandatory || jd.mandatory_skills || [], 'badge-pink', 'None flagged'));
-    grid.appendChild(chipGroup('Preferred & Bonus Skills', (tiers.preferred || []).concat(tiers.bonus || []), 'badge-purple', 'None flagged'));
-    grid.appendChild(chipGroup('Matched in Your Profile', sem.matched_skills || [], 'badge-green', 'No exact matches yet'));
-    grid.appendChild(chipGroup('Missing Mandatory Gaps', sem.missing_mandatory || [], 'badge-orange', 'Zero mandatory gaps'));
+    grid.appendChild(chipGroup('Core Skills Requested', tiers.mandatory || jd.mandatory_skills || [], 'badge-pink', 'None flagged'));
+    grid.appendChild(chipGroup('Bonus & Preferred Skills', (tiers.preferred || []).concat(tiers.bonus || []), 'badge-purple', 'None flagged'));
+    grid.appendChild(chipGroup('Your Verified Matches', sem.matched_skills || [], 'badge-green', 'Add your skills in Builder to see matches shine!'));
+    grid.appendChild(chipGroup('Growth Opportunities', sem.missing_mandatory || [], 'badge-orange', 'Awesome — every core skill is covered!'));
     out.appendChild(grid);
 
     if (jd.experience_requirements || jd.education_requirements) {
@@ -166,9 +174,16 @@
       head.appendChild(el('span', null, dim.score + ' / ' + dim.max));
       row.appendChild(head);
 
-      var track = el('div', { className: 'ats-dim-track' });
-      var fill = el('div', { className: 'ats-dim-fill' });
       var pct = dim.max > 0 ? Math.min(100, Math.round((dim.score / dim.max) * 100)) : 0;
+      var track = el('div', {
+        className: 'ats-dim-track',
+        role: 'progressbar',
+        'aria-label': dim.label,
+        'aria-valuemin': '0',
+        'aria-valuemax': '100',
+        'aria-valuenow': String(pct)
+      });
+      var fill = el('div', { className: 'ats-dim-fill' });
       fill.style.width = pct + '%';
       track.appendChild(fill);
       row.appendChild(track);
@@ -203,8 +218,8 @@
     var count = issues ? issues.length : 0;
     return el(
       'span',
-      { className: 'badge ' + (count === 0 ? 'badge-green' : 'badge-pink') },
-      count === 0 ? 'Fact Check: 100% Grounded' : 'Fact Validator Blocked ' + count + ' Unverified Item(s)'
+      { className: 'badge ' + (count === 0 ? 'badge-green' : 'badge-yellow') },
+      count === 0 ? 'Fact Guard: 100% Verified & Grounded' : 'Fact Guard: Kept honest by skipping ' + count + ' unverified item(s)'
     );
   }
 
@@ -390,6 +405,38 @@
     if (jdSelect) {
       jdSelect.addEventListener('change', function () {
         state.jdId = jdSelect.value ? parseInt(jdSelect.value, 10) : null;
+      });
+    }
+
+    if ($('btn-ai-sample-jd')) {
+      $('btn-ai-sample-jd').addEventListener('click', function () {
+        if ($('ai-target-role')) $('ai-target-role').value = 'Software Engineer (Backend / Full Stack)';
+        if ($('ai-company')) $('ai-company').value = 'Rolecraft Demo Co.';
+        if ($('ai-version-name')) $('ai-version-name').value = 'Backend SWE — Tailored Draft';
+        if ($('ai-jd-text')) {
+          $('ai-jd-text').value =
+            'Software Engineer (Backend / Full Stack) at Rolecraft Demo Co.\n\n' +
+            'Responsibilities:\n' +
+            '- Build and maintain clean RESTful APIs using Python and Flask.\n' +
+            '- Design relational SQL schemas and write fast, reliable queries.\n' +
+            '- Collaborate with frontend developers using JavaScript, React, and Git.\n\n' +
+            'Required Skills:\n' +
+            '- Proficiency in Python, Flask, SQL, JavaScript, and Git.\n' +
+            '- Experience building end-to-end web projects or APIs.\n\n' +
+            'Preferred / Bonus:\n' +
+            '- Nice to have: PostgreSQL, Docker, automated testing, cloud deployment.';
+        }
+        setStatus('Sample JD loaded! Press Analyze Job Description (or Ctrl+Enter) to explore your matches.');
+        toast('Sample JD loaded — ready to analyze!', 'success');
+      });
+    }
+
+    if ($('ai-jd-text')) {
+      $('ai-jd-text').addEventListener('keydown', function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && $('btn-ai-analyze-jd')) {
+          e.preventDefault();
+          $('btn-ai-analyze-jd').click();
+        }
       });
     }
 

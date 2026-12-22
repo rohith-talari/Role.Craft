@@ -47,22 +47,30 @@
 
     <!-- 1. JOB DESCRIPTION INPUT -->
     <div class="card" id="studio-jd">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
-        <div>
+      <div class="jd-section-header" style="margin-bottom:0.75rem;">
+        <div class="jd-heading-content">
           <span class="badge badge-yellow">01 &mdash; TARGET ROLE</span>
           <h2 style="margin-top:0.35rem;">Job Description Input</h2>
+          {% if saved_jds %}
+          <div style="min-width:220px; max-width:340px; margin-top:0.65rem;">
+            <label class="nb-label" for="ai-saved-jd-select" style="font-size:0.78rem;">Load Previously Analyzed JD</label>
+            <select class="nb-select" id="ai-saved-jd-select">
+              <option value="">&mdash; Select saved JD &mdash;</option>
+              {% for jd in saved_jds %}
+              <option value="{{ jd.id }}">{{ jd.title or 'Untitled Role' }}{% if jd.company %} &middot; {{ jd.company }}{% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% endif %}
         </div>
-        {% if saved_jds %}
-        <div style="min-width:220px;">
-          <label class="nb-label" for="ai-saved-jd-select" style="font-size:0.78rem;">Load Previously Analyzed JD</label>
-          <select class="nb-select" id="ai-saved-jd-select">
-            <option value="">&mdash; Select saved JD &mdash;</option>
-            {% for jd in saved_jds %}
-            <option value="{{ jd.id }}">{{ jd.title or 'Untitled Role' }}{% if jd.company %} &middot; {{ jd.company }}{% endif %}</option>
-            {% endfor %}
-          </select>
-        </div>
-        {% endif %}
+        <img
+          src="{{ url_for('static', filename='images/ai-studio/jd-input-hero.webp') }}"
+          alt="Job description analysis workspace"
+          class="jd-hero-illustration"
+          loading="lazy"
+          decoding="async"
+          onerror="this.style.display='none'"
+        >
       </div>
 
       <div class="field-grid-2">
@@ -109,17 +117,41 @@
 
     <!-- 2. AI ANALYSIS DASHBOARD -->
     <div class="card" id="studio-analysis">
-      <span class="badge badge-blue">02 &mdash; EXTRACTION &amp; GAPS</span>
-      <h2 style="margin-top:0.35rem; margin-bottom:0.5rem;">AI Job Analysis Dashboard</h2>
+      <div class="ai-analysis-header" style="margin-bottom:0.5rem;">
+        <div>
+          <span class="badge badge-blue">02 &mdash; EXTRACTION &amp; GAPS</span>
+          <h2 style="margin-top:0.35rem;">AI Job Analysis Dashboard</h2>
+        </div>
+        <img
+          src="{{ url_for('static', filename='images/ai-studio/ai-analysis.webp') }}"
+          alt="AI document analysis"
+          class="ai-analysis-illustration"
+          loading="lazy"
+          decoding="async"
+          onerror="this.style.display='none'"
+        >
+      </div>
       <div id="ai-analysis-empty" class="hint">Paste a job description above and click <strong>Analyze Job Description</strong> to see extracted mandatory, preferred, and bonus skills alongside your verified matches.</div>
       <div id="ai-analysis-output" hidden></div>
     </div>
 
     <!-- 3. RESUME OPTIMIZATION STUDIO -->
     <div class="card" id="studio-optimize">
-      <span class="badge badge-purple">03 &mdash; FACT-GROUNDED REWRITER</span>
-      <h2 style="margin-top:0.35rem; margin-bottom:0.35rem;">Resume Optimization Studio</h2>
-      <p class="hint mb-sm">Every rewrite passes through <strong>ResumeFactValidator</strong> to block invented numbers, skills, or employers. Your Master Profile is never overwritten.</p>
+      <div class="optimizer-header" style="margin-bottom:0.6rem;">
+        <div>
+          <span class="badge badge-purple">03 &mdash; FACT-GROUNDED REWRITER</span>
+          <h2 style="margin-top:0.35rem; margin-bottom:0.35rem;">Resume Optimization Studio</h2>
+          <p class="hint">Every rewrite passes through <strong>ResumeFactValidator</strong> to block invented numbers, skills, or employers. Your Master Profile is never overwritten.</p>
+        </div>
+        <img
+          src="{{ url_for('static', filename='images/ai-studio/resume-optimizer.webp') }}"
+          alt="Resume optimization illustration"
+          class="optimizer-illustration"
+          loading="lazy"
+          decoding="async"
+          onerror="this.style.display='none'"
+        >
+      </div>
       <div class="ai-btn-row mb-sm">
         <button type="button" class="btn btn-sm btn-yellow" id="btn-rw-summary">Improve Summary</button>
         <button type="button" class="btn btn-sm btn-blue" id="btn-rw-experience">Rewrite Experience</button>
@@ -135,13 +167,23 @@
 
     <!-- 4. SEMANTIC ATS INTELLIGENCE DASHBOARD -->
     <div class="card" id="studio-ats">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.65rem;">
+      <div class="semantic-ats-header" style="margin-bottom:0.65rem;">
         <div>
           <span class="badge badge-pink">04 &mdash; HYBRID SCORING</span>
           <h2 style="margin-top:0.35rem;">Semantic ATS Intelligence</h2>
           <p class="hint">Configurable weights normalized to 100%. Every score explains its evidence from your actual profile.</p>
+          <div style="margin-top:0.65rem;">
+            <button type="button" class="btn btn-sm btn-primary" id="btn-ai-run-ats">Run ATS Analysis</button>
+          </div>
         </div>
-        <button type="button" class="btn btn-sm btn-primary" id="btn-ai-run-ats">Run ATS Analysis</button>
+        <img
+          src="{{ url_for('static', filename='images/ai-studio/semantic-ats.webp') }}"
+          alt="Semantic ATS matching illustration"
+          class="semantic-ats-illustration"
+          loading="lazy"
+          decoding="async"
+          onerror="this.style.display='none'"
+        >
       </div>
 
       <details class="nb-details mb-sm">
@@ -163,12 +205,22 @@
 
     <!-- 5. RESUME VERSION DASHBOARD -->
     <div class="card" id="studio-versions">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.65rem;">
+      <div class="versions-header" style="margin-bottom:0.65rem;">
         <div>
           <span class="badge badge-orange">05 &mdash; MULTI-ROLE VERSIONS</span>
           <h2 style="margin-top:0.35rem;">Resume Version Dashboard</h2>
+          <div style="margin-top:0.65rem;">
+            <button type="button" class="btn btn-sm" id="btn-refresh-versions">Refresh List</button>
+          </div>
         </div>
-        <button type="button" class="btn btn-sm" id="btn-refresh-versions">Refresh List</button>
+        <img
+          src="{{ url_for('static', filename='images/ai-studio/resume-versions.webp') }}"
+          alt="Resume version management illustration"
+          class="versions-illustration"
+          loading="lazy"
+          decoding="async"
+          onerror="this.style.display='none'"
+        >
       </div>
       <div id="ai-versions-list"></div>
       <div id="ai-version-compare" hidden></div>
@@ -176,9 +228,21 @@
 
     <!-- 6. AI CAREER COACH -->
     <div class="card" id="studio-coach">
-      <span class="badge badge-cyan">06 &mdash; CONTEXTUAL COACH</span>
-      <h2 style="margin-top:0.35rem; margin-bottom:0.35rem;">AI Career Coach</h2>
-      <p class="hint mb-sm">Ask about skill gaps, project ideas, resume phrasing, or interview prep grounded in your saved profile and the JD pasted above.</p>
+      <div class="career-coach-header" style="margin-bottom:0.6rem;">
+        <div>
+          <span class="badge badge-cyan">06 &mdash; CONTEXTUAL COACH</span>
+          <h2 style="margin-top:0.35rem; margin-bottom:0.35rem;">AI Career Coach</h2>
+          <p class="hint">Ask about skill gaps, project ideas, resume phrasing, or interview prep grounded in your saved profile and the JD pasted above.</p>
+        </div>
+        <img
+          src="{{ url_for('static', filename='images/ai-studio/career-coach.webp') }}"
+          alt="Career growth illustration"
+          class="career-coach-illustration"
+          loading="lazy"
+          decoding="async"
+          onerror="this.style.display='none'"
+        >
+      </div>
       <div class="ai-coach-thread" id="ai-coach-thread" role="log" aria-live="polite">
         <div class="ai-msg ai-msg-coach">
           Ask me anything about your target role, missing skills, which projects to prioritize, or how to prepare for interviews.

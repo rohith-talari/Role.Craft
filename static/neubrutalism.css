@@ -3394,3 +3394,76 @@ main,
   align-items: center;
 }
 
+/* --- AI Studio Section Header Illustrations (Strictly Scoped) --- */
+.jd-section-header,
+.ai-analysis-header,
+.optimizer-header,
+.semantic-ats-header,
+.versions-header,
+.career-coach-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  position: relative;
+}
+
+.jd-heading-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.jd-hero-illustration {
+  width: 230px;
+  height: 145px;
+  object-fit: contain;
+}
+
+.ai-analysis-illustration,
+.optimizer-illustration,
+.versions-illustration,
+.career-coach-illustration {
+  width: 150px;
+  height: 125px;
+  object-fit: contain;
+}
+
+.semantic-ats-illustration {
+  width: 125px;
+  height: 115px;
+  object-fit: contain;
+}
+
+.jd-hero-illustration,
+.ai-analysis-illustration,
+.optimizer-illustration,
+.semantic-ats-illustration,
+.versions-illustration,
+.career-coach-illustration {
+  flex-shrink: 0;
+  background: transparent;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 16px rgba(139, 92, 246, 0.22));
+}
+
+@media (max-width: 768px) {
+  .jd-hero-illustration,
+  .ai-analysis-illustration,
+  .optimizer-illustration,
+  .semantic-ats-illustration,
+  .versions-illustration,
+  .career-coach-illustration {
+    width: 90px;
+    height: 85px;
+  }
+
+  .jd-section-header,
+  .ai-analysis-header,
+  .optimizer-header,
+  .semantic-ats-header,
+  .versions-header,
+  .career-coach-header {
+    gap: 10px;
+  }
+}
+

@@ -35,7 +35,7 @@
   var mqDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   function systemScheme() {
-    return mqDark && mqDark.matches ? 'dark' : 'light';
+    return 'dark';
   }
 
   function currentStored() {

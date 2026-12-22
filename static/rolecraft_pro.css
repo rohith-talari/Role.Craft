@@ -1,0 +1,1253 @@
+/* ============================================================================
+   ROLECRAFT PRO — Editorial Dark SaaS Design System
+   Linear × Stripe × Notion × Raycast visual craft.
+   STRICTLY styles the application chrome around the 7 resume templates.
+   NEVER alters .resume-paper internal layouts, fonts, or PDF/DOCX exports.
+   ============================================================================ */
+
+/* --- 1. DESIGN TOKENS (Dark default, crisp Light mode toggle) --- */
+:root,
+:root[data-theme="dark"] {
+  --rc-bg: #111116;
+  --rc-bg-secondary: #181820;
+  --rc-panel: #1D1D27;
+  --rc-elevated: #23232E;
+  --rc-canvas: #0E0E13;
+  --rc-text: #F5F5F5;
+  --rc-text-secondary: #A3A3B2;
+  --rc-text-muted: #777786;
+  --rc-border: rgba(255, 255, 255, 0.09);
+  --rc-border-strong: rgba(255, 255, 255, 0.16);
+  --rc-border-hover: rgba(255, 255, 255, 0.22);
+  --rc-accent: #FFD43B;
+  --rc-accent-soft: rgba(255, 212, 59, 0.12);
+  --rc-accent-ink: #111116;
+  --rc-success: #86D69C;
+  --rc-success-soft: rgba(134, 214, 156, 0.12);
+  --rc-info: #7EB8F5;
+  --rc-info-soft: rgba(126, 184, 245, 0.12);
+  --rc-violet: #B7A1FF;
+  --rc-violet-soft: rgba(183, 161, 255, 0.11);
+  --rc-error: #F87171;
+  --rc-error-soft: rgba(248, 113, 113, 0.12);
+  --rc-warn: #FBBF24;
+  --rc-warn-soft: rgba(251, 191, 36, 0.12);
+  --rc-radius: 10px;
+  --rc-radius-sm: 7px;
+  --rc-radius-xs: 5px;
+  --rc-font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --rc-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --rc-shadow-paper: 0 22px 54px -16px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --rc-shadow-popover: 0 16px 40px -12px rgba(0, 0, 0, 0.6);
+  --rc-nav-bg: rgba(17, 17, 22, 0.86);
+  --rc-input-bg: #14141C;
+  --rc-grid-line: rgba(255, 255, 255, 0.025);
+  --rc-hero-bg: #14141B;
+  --rc-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1.5 1.5l4.5 4.5 4.5-4.5' stroke='%23A3A3B2' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  /* Map legacy tokens seamlessly across secondary pages */
+  --bg: var(--rc-bg);
+  --surface: var(--rc-panel);
+  --text: var(--rc-text);
+  --text-muted: var(--rc-text-secondary);
+  --ink: rgba(255, 255, 255, 0.12);
+  --yellow: var(--rc-accent);
+  --green: var(--rc-success);
+  --blue: var(--rc-info);
+  --purple: var(--rc-violet);
+  --pink: var(--rc-error);
+  --orange: #FBBF24;
+  --cyan: #7EB8F5;
+  --font-body: var(--rc-font-ui);
+  --font-heading: var(--rc-font-ui);
+  --font-display: var(--rc-font-ui);
+  --font-mono: var(--rc-font-mono);
+  --border: 1px solid var(--rc-border);
+  --border-thin: 1px solid var(--rc-border);
+  --border-thick: 1px solid var(--rc-border);
+  --shadow: none;
+  --shadow-sm: none;
+  --shadow-lg: var(--rc-shadow-popover);
+}
+
+:root[data-theme="light"] {
+  --rc-bg: #F6F6F9;
+  --rc-bg-secondary: #EFEFF4;
+  --rc-panel: #FFFFFF;
+  --rc-elevated: #F4F4F8;
+  --rc-canvas: #E9E9F0;
+  --rc-text: #14141B;
+  --rc-text-secondary: #52525E;
+  --rc-text-muted: #767685;
+  --rc-border: rgba(20, 20, 27, 0.10);
+  --rc-border-strong: rgba(20, 20, 27, 0.18);
+  --rc-border-hover: rgba(20, 20, 27, 0.28);
+  --rc-accent: #F2BE18;
+  --rc-accent-soft: rgba(242, 190, 24, 0.16);
+  --rc-accent-ink: #111116;
+  --rc-success: #16A34A;
+  --rc-success-soft: rgba(22, 163, 74, 0.10);
+  --rc-info: #2563EB;
+  --rc-info-soft: rgba(37, 99, 235, 0.09);
+  --rc-violet: #7C3AED;
+  --rc-violet-soft: rgba(124, 58, 237, 0.09);
+  --rc-error: #DC2626;
+  --rc-error-soft: rgba(220, 38, 38, 0.09);
+  --rc-warn: #D97706;
+  --rc-warn-soft: rgba(217, 119, 6, 0.10);
+  --rc-shadow-paper: 0 20px 44px -18px rgba(17, 17, 24, 0.24), 0 0 0 1px rgba(17, 17, 24, 0.08);
+  --rc-shadow-popover: 0 12px 32px -12px rgba(17, 17, 24, 0.18);
+  --rc-nav-bg: rgba(246, 246, 249, 0.88);
+  --rc-input-bg: #FFFFFF;
+  --rc-grid-line: rgba(20, 20, 27, 0.032);
+  --rc-hero-bg: #FAFAFC;
+  --rc-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1.5 1.5l4.5 4.5 4.5-4.5' stroke='%2352525E' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* --- 2. GLOBAL QUIET CHARCOAL BACKGROUND (replaces dominant purple wave) --- */
+html, body {
+  background-color: var(--rc-bg) !important;
+  color: var(--rc-text) !important;
+  font-family: var(--rc-font-ui) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+main,
+.resume-editor {
+  background-color: var(--rc-bg) !important;
+  background-image:
+    radial-gradient(900px 480px at 14% 0%, rgba(255, 212, 59, 0.045), transparent 65%),
+    radial-gradient(900px 520px at 88% 8%, rgba(183, 161, 255, 0.045), transparent 65%),
+    linear-gradient(to right, var(--rc-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--rc-grid-line) 1px, transparent 1px) !important;
+  background-size: auto, auto, 56px 56px, 56px 56px !important;
+  background-attachment: scroll !important;
+  min-height: 100vh;
+}
+
+.reading-progress {
+  height: 2px;
+  background: var(--rc-accent);
+  box-shadow: none;
+}
+
+/* --- 3. TOP NAVIGATION (Linear / Raycast Compact Bar) --- */
+.nav {
+  background: var(--rc-nav-bg) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--rc-border) !important;
+  box-shadow: none !important;
+  height: 58px;
+  padding: 0 !important;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+}
+
+.nav.is-scrolled {
+  box-shadow: 0 8px 24px -16px rgba(0, 0, 0, 0.65) !important;
+}
+
+.nav .container {
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 1440px;
+}
+
+.nav-logo {
+  font-family: var(--rc-font-ui) !important;
+  font-weight: 700 !important;
+  font-size: 0.98rem !important;
+  letter-spacing: 0.08em !important;
+  color: var(--rc-text) !important;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.nav-logo-dot {
+  color: var(--rc-accent) !important;
+  margin: 0 1px;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem !important;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-links a {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 0.72rem !important;
+  border-radius: var(--rc-radius-sm) !important;
+  font-family: var(--rc-font-ui) !important;
+  font-size: 0.85rem !important;
+  font-weight: 500 !important;
+  color: var(--rc-text-secondary) !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  text-decoration: none;
+  transition: color 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.nav-links a:hover {
+  color: var(--rc-text) !important;
+  background: var(--rc-elevated) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.nav-links a.active {
+  color: var(--rc-accent) !important;
+  background: var(--rc-accent-soft) !important;
+  border-color: rgba(255, 212, 59, 0.25) !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+:root[data-theme="light"] .nav-links a.active {
+  color: #14141B !important;
+  border-color: rgba(242, 190, 24, 0.55) !important;
+}
+
+.theme-toggle,
+.mobile-menu-toggle {
+  height: 32px !important;
+  min-width: 32px !important;
+  padding: 0 0.55rem !important;
+  border-radius: var(--rc-radius-sm) !important;
+  background: transparent !important;
+  border: 1px solid var(--rc-border) !important;
+  color: var(--rc-text-secondary) !important;
+  box-shadow: none !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.theme-toggle:hover,
+.mobile-menu-toggle:hover {
+  background: var(--rc-elevated) !important;
+  color: var(--rc-text) !important;
+  border-color: var(--rc-border-strong) !important;
+  transform: none !important;
+}
+
+/* --- 4. EDITORIAL COMPACT HERO (Quiet, Confident, Zero Competing Noise) --- */
+.hero,
+.hero-section {
+  background:
+    radial-gradient(680px 280px at 8% 0%, rgba(255, 212, 59, 0.08), transparent 65%),
+    radial-gradient(640px 280px at 92% 100%, rgba(183, 161, 255, 0.07), transparent 65%),
+    var(--rc-hero-bg) !important;
+  background-image:
+    radial-gradient(680px 280px at 8% 0%, rgba(255, 212, 59, 0.08), transparent 65%),
+    radial-gradient(640px 280px at 92% 100%, rgba(183, 161, 255, 0.07), transparent 65%) !important;
+  border-bottom: 1px solid var(--rc-border) !important;
+  padding: 2.25rem 0 2rem !important;
+  min-height: auto !important;
+  display: block !important;
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-home {
+  padding: 2.4rem 0 2.1rem !important;
+  min-height: auto !important;
+}
+
+.hero::before,
+.hero-section::before,
+.hero .pattern-dots,
+.hero-section .pattern-dots,
+.hero-cards {
+  display: none !important;
+}
+
+.hero > .container,
+.hero-section > .container {
+  max-width: 1440px;
+}
+
+.hero-grid {
+  display: block !important;
+}
+
+.hero-content {
+  max-width: 720px;
+}
+
+.hero-title {
+  font-family: var(--rc-font-ui) !important;
+  font-weight: 700 !important;
+  font-size: clamp(1.75rem, 3.2vw, 2.55rem) !important;
+  line-height: 1.08 !important;
+  letter-spacing: -0.035em !important;
+  color: var(--rc-text) !important;
+  margin-bottom: 0.6rem !important;
+}
+
+.hero-subtitle {
+  font-family: var(--rc-font-ui) !important;
+  font-size: 0.96rem !important;
+  font-weight: 400 !important;
+  line-height: 1.55 !important;
+  color: var(--rc-text-secondary) !important;
+  max-width: 600px !important;
+  margin-bottom: 1.15rem !important;
+}
+
+.hero-cta {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* Keep marquee quiet & minimal */
+.marquee {
+  display: none !important;
+}
+
+/* --- 5. STUDIO WORKSPACE & CONTAINER --- */
+.container-wide {
+  max-width: 1440px;
+}
+
+.studio-wrap {
+  --studio-border: 1px solid var(--rc-border);
+  --studio-border-strong: 1px solid var(--rc-border-strong);
+  --studio-shadow: none;
+  --studio-shadow-hover: none;
+  --studio-card-bg: var(--rc-panel);
+  --studio-card-sub: var(--rc-bg-secondary);
+  --studio-input-bg: var(--rc-input-bg);
+  --studio-muted: var(--rc-text-secondary);
+  --studio-accent-ring: rgba(255, 212, 59, 0.25);
+  background: transparent !important;
+  padding: 1.5rem 0 4.5rem !important;
+}
+
+.studio-wrap .studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+/* --- 6. WORKSPACE TOOLBAR & UNDERLINE SECTION NAV --- */
+.studio-wrap .studio-toolbar {
+  position: sticky;
+  top: 58px;
+  z-index: 40;
+  background: var(--rc-bg-secondary) !important;
+  border: 1px solid var(--rc-border) !important;
+  border-radius: var(--rc-radius) !important;
+  box-shadow: 0 12px 28px -18px rgba(0, 0, 0, 0.75) !important;
+  padding: 0.7rem 0.95rem 0 !important;
+  margin-bottom: 1.25rem !important;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  backdrop-filter: blur(10px);
+}
+
+.studio-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.studio-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+#draft-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: var(--rc-success-soft) !important;
+  color: var(--rc-success) !important;
+  border: 1px solid rgba(134, 214, 156, 0.28) !important;
+  border-radius: 999px !important;
+  padding: 0.2rem 0.62rem !important;
+  font-family: var(--rc-font-mono) !important;
+  font-size: 0.7rem !important;
+  font-weight: 500 !important;
+  text-transform: none !important;
+  letter-spacing: 0.01em !important;
+}
+
+#draft-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rc-success);
+  flex-shrink: 0;
+}
+
+/* Underline Tab Navigation — zero chunky buttons */
+.section-jump-bar,
+.career-hub-nav {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-top: 1px solid var(--rc-border);
+  padding: 0 !important;
+  margin-top: 0.1rem;
+  background: transparent !important;
+  border-bottom: none !important;
+}
+
+.section-jump-bar::-webkit-scrollbar,
+.career-hub-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.section-jump-bar a,
+.career-hub-nav a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.62rem 0.7rem !important;
+  margin: 0 !important;
+  border: none !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-family: var(--rc-font-ui) !important;
+  font-size: 0.78rem !important;
+  font-weight: 500 !important;
+  color: var(--rc-text-muted) !important;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+
+.section-jump-bar a:hover,
+.career-hub-nav a:hover {
+  color: var(--rc-text) !important;
+  background: transparent !important;
+  border-bottom-color: var(--rc-border-strong) !important;
+  transform: none !important;
+}
+
+.section-jump-bar a.is-active,
+.career-hub-nav a.is-active {
+  color: var(--rc-accent) !important;
+  border-bottom-color: var(--rc-accent) !important;
+  font-weight: 600 !important;
+}
+
+:root[data-theme="light"] .section-jump-bar a.is-active,
+:root[data-theme="light"] .career-hub-nav a.is-active {
+  color: #14141B !important;
+  border-bottom-color: #D4A106 !important;
+}
+
+/* --- 7. REFINED CARDS & ACCORDIONS (Clean, Flat, Quiet Borders) --- */
+.card,
+.studio-wrap .card,
+.studio-wrap .nb-details,
+.studio-wrap .job-card,
+.studio-wrap .stat-card {
+  background: var(--rc-panel) !important;
+  border: 1px solid var(--rc-border) !important;
+  border-radius: var(--rc-radius) !important;
+  box-shadow: none !important;
+  color: var(--rc-text) !important;
+  transition: border-color 0.16s ease;
+}
+
+.studio-wrap .card {
+  padding: 1.35rem 1.45rem !important;
+}
+
+.studio-wrap .card:hover,
+.studio-wrap .nb-details:hover,
+.studio-wrap .job-card:hover {
+  border-color: var(--rc-border-strong) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.studio-wrap .card-header {
+  border-bottom: 1px solid var(--rc-border) !important;
+  padding-bottom: 0.8rem !important;
+  margin-bottom: 1rem !important;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.studio-wrap .card-title {
+  font-family: var(--rc-font-ui) !important;
+  font-size: 1rem !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.015em !important;
+  color: var(--rc-text) !important;
+}
+
+.studio-wrap .section-label {
+  display: inline-block;
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  font-family: var(--rc-font-mono) !important;
+  font-size: 0.68rem !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+  color: var(--rc-text-muted) !important;
+}
+
+.studio-wrap .nb-details > summary {
+  padding: 0.95rem 1.25rem !important;
+  font-family: var(--rc-font-ui) !important;
+  font-size: 0.92rem !important;
+  font-weight: 600 !important;
+  color: var(--rc-text) !important;
+  background: transparent !important;
+  cursor: pointer;
+  list-style: none;
+}
+
+.studio-wrap .nb-details[open] > summary {
+  border-bottom: 1px solid var(--rc-border) !important;
+}
+
+.studio-wrap .nb-details-body {
+  padding: 1.15rem 1.25rem !important;
+}
+
+.studio-wrap .export-card {
+  background: var(--rc-bg-secondary) !important;
+  border: 1px solid rgba(255, 212, 59, 0.30) !important;
+}
+
+/* --- 8. BUTTONS (Flat, Tactile, Zero Offset Black Shadows) --- */
+.btn,
+.hero .btn,
+.studio-wrap .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 36px !important;
+  padding: 0.45rem 0.9rem !important;
+  border-radius: var(--rc-radius-sm) !important;
+  font-family: var(--rc-font-ui) !important;
+  font-size: 0.84rem !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.005em !important;
+  line-height: 1 !important;
+  text-transform: none !important;
+  background: var(--rc-elevated) !important;
+  color: var(--rc-text) !important;
+  border: 1px solid var(--rc-border-strong) !important;
+  box-shadow: none !important;
+  transform: none !important;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+}
+
+.btn:hover,
+.hero .btn:hover,
+.studio-wrap .btn:hover {
+  background: #2C2C3A !important;
+  border-color: var(--rc-border-hover) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+:root[data-theme="light"] .btn:hover,
+:root[data-theme="light"] .hero .btn:hover,
+:root[data-theme="light"] .studio-wrap .btn:hover {
+  background: #E8E8F0 !important;
+}
+
+.btn-primary,
+.hero .btn-primary,
+.studio-wrap .btn-primary,
+.btn-yellow,
+.studio-wrap .btn-yellow {
+  background: var(--rc-accent) !important;
+  color: var(--rc-accent-ink) !important;
+  border-color: var(--rc-accent) !important;
+  font-weight: 600 !important;
+}
+
+.btn-primary:hover,
+.hero .btn-primary:hover,
+.studio-wrap .btn-primary:hover,
+.btn-yellow:hover,
+.studio-wrap .btn-yellow:hover {
+  background: #FFE066 !important;
+  border-color: #FFE066 !important;
+  color: #111116 !important;
+}
+
+.btn-green,
+.studio-wrap .btn-green {
+  background: var(--rc-success-soft) !important;
+  color: var(--rc-success) !important;
+  border-color: rgba(134, 214, 156, 0.30) !important;
+  font-weight: 600 !important;
+}
+
+.btn-green:hover,
+.studio-wrap .btn-green:hover {
+  background: rgba(134, 214, 156, 0.20) !important;
+  border-color: rgba(134, 214, 156, 0.45) !important;
+}
+
+.btn-blue,
+.studio-wrap .btn-blue {
+  background: var(--rc-info-soft) !important;
+  color: var(--rc-info) !important;
+  border-color: rgba(126, 184, 245, 0.30) !important;
+  font-weight: 600 !important;
+}
+
+.btn-blue:hover,
+.studio-wrap .btn-blue:hover {
+  background: rgba(126, 184, 245, 0.20) !important;
+}
+
+.btn-purple,
+.studio-wrap .btn-purple {
+  background: var(--rc-violet-soft) !important;
+  color: var(--rc-violet) !important;
+  border-color: rgba(183, 161, 255, 0.30) !important;
+  font-weight: 600 !important;
+}
+
+.btn-purple:hover,
+.studio-wrap .btn-purple:hover {
+  background: rgba(183, 161, 255, 0.19) !important;
+}
+
+.btn-pink,
+.studio-wrap .btn-pink {
+  background: var(--rc-error-soft) !important;
+  color: var(--rc-error) !important;
+  border-color: rgba(248, 113, 113, 0.28) !important;
+  font-weight: 500 !important;
+}
+
+.btn-pink:hover,
+.studio-wrap .btn-pink:hover {
+  background: rgba(248, 113, 113, 0.20) !important;
+}
+
+.btn-sm,
+.studio-wrap .btn-sm {
+  min-height: 31px !important;
+  padding: 0.35rem 0.72rem !important;
+  font-size: 0.79rem !important;
+}
+
+.btn-xs,
+.studio-wrap .btn-xs {
+  min-height: 27px !important;
+  padding: 0.25rem 0.58rem !important;
+  font-size: 0.74rem !important;
+  border-radius: var(--rc-radius-xs) !important;
+}
+
+/* --- 9. BADGES & PILLS (Restrained, Crisp Mono Metadata) --- */
+.badge,
+.studio-wrap .badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.54rem !important;
+  border-radius: 999px !important;
+  font-family: var(--rc-font-mono) !important;
+  font-size: 0.68rem !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.015em !important;
+  text-transform: none !important;
+  background: var(--rc-elevated) !important;
+  color: var(--rc-text-secondary) !important;
+  border: 1px solid var(--rc-border) !important;
+  box-shadow: none !important;
+}
+
+.badge-yellow {
+  background: var(--rc-accent-soft) !important;
+  color: var(--rc-accent) !important;
+  border-color: rgba(255, 212, 59, 0.28) !important;
+}
+:root[data-theme="light"] .badge-yellow { color: #9A6B00 !important; }
+
+.badge-green {
+  background: var(--rc-success-soft) !important;
+  color: var(--rc-success) !important;
+  border-color: rgba(134, 214, 156, 0.28) !important;
+}
+
+.badge-blue,
+.badge-cyan {
+  background: var(--rc-info-soft) !important;
+  color: var(--rc-info) !important;
+  border-color: rgba(126, 184, 245, 0.28) !important;
+}
+
+.badge-purple {
+  background: var(--rc-violet-soft) !important;
+  color: var(--rc-violet) !important;
+  border-color: rgba(183, 161, 255, 0.28) !important;
+}
+
+.badge-pink {
+  background: var(--rc-error-soft) !important;
+  color: var(--rc-error) !important;
+  border-color: rgba(248, 113, 113, 0.28) !important;
+}
+
+.badge-orange {
+  background: var(--rc-warn-soft) !important;
+  color: var(--rc-warn) !important;
+  border-color: rgba(251, 191, 36, 0.28) !important;
+}
+
+.badge-black {
+  background: var(--rc-elevated) !important;
+  color: var(--rc-text) !important;
+  border-color: var(--rc-border-strong) !important;
+}
+
+/* --- 10. FORM INPUTS & SELECTS --- */
+.nb-label,
+.studio-wrap .nb-label {
+  font-family: var(--rc-font-ui) !important;
+  font-size: 0.8rem !important;
+  font-weight: 500 !important;
+  color: var(--rc-text) !important;
+}
+
+.hint,
+.studio-wrap .hint {
+  font-family: var(--rc-font-ui) !important;
+  font-size: 0.76rem !important;
+  color: var(--rc-text-muted) !important;
+  line-height: 1.45;
+}
+
+.nb-input,
+.nb-textarea,
+.nb-select,
+.studio-wrap .nb-input,
+.studio-wrap .nb-textarea,
+.studio-wrap .nb-select {
+  width: 100%;
+  background-color: var(--rc-input-bg) !important;
+  color: var(--rc-text) !important;
+  border: 1px solid var(--rc-border-strong) !important;
+  border-radius: var(--rc-radius-sm) !important;
+  box-shadow: none !important;
+  min-height: 38px !important;
+  padding: 0.5rem 0.75rem !important;
+  font-family: var(--rc-font-ui) !important;
+  font-size: 0.88rem !important;
+  transform: none !important;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.nb-select,
+.studio-wrap .nb-select {
+  background-image: var(--rc-chevron) !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.75rem center !important;
+  padding-right: 2.2rem !important;
+}
+
+.nb-input::placeholder,
+.nb-textarea::placeholder {
+  color: var(--rc-text-muted) !important;
+}
+
+.nb-input:focus-visible,
+.nb-textarea:focus-visible,
+.nb-select:focus-visible {
+  outline: none !important;
+  border-color: var(--rc-accent) !important;
+  box-shadow: 0 0 0 3px var(--rc-accent-soft) !important;
+  transform: none !important;
+}
+
+.nb-textarea,
+.studio-wrap .nb-textarea {
+  min-height: 84px !important;
+  line-height: 1.5 !important;
+}
+
+/* --- 11. TEMPLATE PICKER (Design-Tool Precision, Templates Untouched!) --- */
+.template-picker,
+.template-picker-ats {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)) !important;
+  gap: 0.55rem !important;
+}
+
+.template-card {
+  background: var(--rc-bg-secondary) !important;
+  border: 1px solid var(--rc-border) !important;
+  border-radius: var(--rc-radius-sm) !important;
+  box-shadow: none !important;
+  padding: 0.55rem !important;
+  gap: 0.32rem !important;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.template-option:hover .template-card {
+  border-color: var(--rc-border-hover) !important;
+  background: var(--rc-elevated) !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.template-option input:checked + .template-card {
+  border-color: var(--rc-accent) !important;
+  background: var(--rc-accent-soft) !important;
+  box-shadow: 0 0 0 1px var(--rc-accent) inset !important;
+}
+
+.template-mini {
+  height: 54px !important;
+  border: 1px solid rgba(0, 0, 0, 0.18) !important;
+  border-radius: 4px !important;
+  background: #FFFFFF !important;
+  overflow: hidden;
+}
+
+.template-name {
+  font-family: var(--rc-font-ui) !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  color: var(--rc-text) !important;
+}
+
+.template-desc {
+  font-family: var(--rc-font-mono) !important;
+  font-size: 0.64rem !important;
+  color: var(--rc-text-muted) !important;
+}
+
+/* Accent Swatches */
+.accent-dot {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 999px !important;
+  border: 2px solid transparent !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18) !important;
+}
+
+.accent-swatch input:checked + .accent-dot {
+  box-shadow: 0 0 0 2px var(--rc-panel), 0 0 0 4px var(--rc-accent) !important;
+  transform: scale(1.06) !important;
+}
+
+/* Typography controls */
+.typo-panel {
+  border-top: 1px solid var(--rc-border) !important;
+}
+
+.typo-toggle-chip {
+  background: var(--rc-bg-secondary) !important;
+  border: 1px solid var(--rc-border) !important;
+  border-radius: var(--rc-radius-sm) !important;
+  color: var(--rc-text-secondary) !important;
+  font-size: 0.78rem !important;
+}
+
+.typo-toggle-chip:has(input:checked) {
+  background: var(--rc-accent-soft) !important;
+  border-color: rgba(255, 212, 59, 0.40) !important;
+  color: var(--rc-text) !important;
+}
+
+.typo-preview-box {
+  border-radius: var(--rc-radius-sm) !important;
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+}
+
+/* Skills tags */
+.skill-tag {
+  background: var(--rc-elevated) !important;
+  color: var(--rc-text) !important;
+  border: 1px solid var(--rc-border-strong) !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+  font-size: 0.78rem !important;
+  font-weight: 500 !important;
+  padding: 0.25rem 0.65rem !important;
+}
+
+.quick-skill-btn {
+  background: transparent !important;
+  border: 1px solid var(--rc-border) !important;
+  border-radius: 999px !important;
+  color: var(--rc-text-secondary) !important;
+  font-size: 0.74rem !important;
+  padding: 0.2rem 0.55rem !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+.quick-skill-btn:hover {
+  border-color: var(--rc-accent) !important;
+  color: var(--rc-accent) !important;
+  background: var(--rc-accent-soft) !important;
+}
+
+/* Dynamic entry cards (Experience / Education / Projects) */
+.entry-card,
+.version-item,
+.intel-box,
+.ai-subcard,
+.ai-version-row {
+  background: var(--rc-bg-secondary) !important;
+  border: 1px solid var(--rc-border) !important;
+  border-radius: var(--rc-radius-sm) !important;
+  box-shadow: none !important;
+}
+
+/* --- 12. RESUME INTELLIGENCE PANEL (Restrained, High-Signal) --- */
+.score-panel {
+  background: var(--rc-panel) !important;
+  border: 1px solid var(--rc-border) !important;
+  border-radius: var(--rc-radius) !important;
+  padding: 1.15rem 1.25rem !important;
+  margin-bottom: 1rem !important;
+}
+
+.score-header {
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+}
+
+.score-box {
+  width: 68px !important;
+  height: 68px !important;
+  border-radius: var(--rc-radius-sm) !important;
+  border: 1px solid var(--rc-border-strong) !important;
+  background: var(--rc-bg-secondary) !important;
+  box-shadow: none !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.score-box.is-high {
+  background: var(--rc-success-soft) !important;
+  border-color: rgba(134, 214, 156, 0.40) !important;
+  color: var(--rc-success) !important;
+}
+
+.score-box.is-mid {
+  background: var(--rc-accent-soft) !important;
+  border-color: rgba(255, 212, 59, 0.40) !important;
+  color: var(--rc-accent) !important;
+}
+
+.score-box.is-low {
+  background: var(--rc-error-soft) !important;
+  border-color: rgba(248, 113, 113, 0.35) !important;
+  color: var(--rc-error) !important;
+}
+
+.score-num {
+  font-family: var(--rc-font-mono) !important;
+  font-size: 1.45rem !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.score-max {
+  font-family: var(--rc-font-mono) !important;
+  font-size: 0.65rem !important;
+  opacity: 0.72;
+  margin-top: 2px;
+}
+
+.score-bar-track {
+  height: 6px !important;
+  border-radius: 999px !important;
+  border: none !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  overflow: hidden;
+  margin-top: 0.45rem;
+}
+
+:root[data-theme="light"] .score-bar-track {
+  background: rgba(20, 20, 27, 0.09) !important;
+}
+
+.score-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.score-bar-fill.is-high { background: var(--rc-success) !important; }
+.score-bar-fill.is-mid { background: var(--rc-accent) !important; }
+.score-bar-fill.is-low { background: var(--rc-error) !important; }
+
+.tips-list {
+  margin-top: 0.75rem !important;
+  gap: 0.35rem !important;
+}
+
+.tips-list li {
+  background: var(--rc-bg-secondary) !important;
+  border: 1px solid var(--rc-border) !important;
+  border-left: 2px solid var(--rc-border-strong) !important;
+  border-radius: var(--rc-radius-xs) !important;
+  padding: 0.42rem 0.68rem !important;
+  font-size: 0.78rem !important;
+  color: var(--rc-text-secondary) !important;
+  box-shadow: none !important;
+}
+
+.tips-list li.is-good,
+.tips-list li.tip-ok {
+  border-left-color: var(--rc-success) !important;
+  color: var(--rc-text) !important;
+  background: var(--rc-success-soft) !important;
+}
+
+.tips-list li.is-warn,
+.tips-list li.tip-warn {
+  border-left-color: var(--rc-warn) !important;
+}
+
+.kw-chip,
+.jd-chip {
+  border-radius: 999px !important;
+  font-family: var(--rc-font-mono) !important;
+  font-size: 0.7rem !important;
+  box-shadow: none !important;
+  border: 1px solid var(--rc-border) !important;
+}
+
+.kw-matched,
+.jd-matched {
+  background: var(--rc-success-soft) !important;
+  color: var(--rc-success) !important;
+  border-color: rgba(134, 214, 156, 0.32) !important;
+}
+
+.kw-missing,
+.jd-missing {
+  background: var(--rc-warn-soft) !important;
+  color: var(--rc-warn) !important;
+  border-color: rgba(251, 191, 36, 0.30) !important;
+}
+
+.ats-dim-track {
+  height: 5px !important;
+  border-radius: 999px !important;
+  border: none !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.ats-dim-fill {
+  background: var(--rc-accent) !important;
+  border-radius: 999px !important;
+}
+
+/* --- 13. LIVE A4 PREVIEW CANVAS (Neutral Dark Canvas, Pure White Paper!) --- */
+.studio-wrap .card[id],
+.studio-wrap details[id] {
+  scroll-margin-top: 168px;
+}
+
+.studio-wrap .studio-preview-col {
+  position: sticky;
+  top: 164px;
+}
+
+.preview-toolbar {
+  background: var(--rc-bg-secondary) !important;
+  border: 1px solid var(--rc-border) !important;
+  border-bottom: none !important;
+  border-radius: var(--rc-radius) var(--rc-radius) 0 0 !important;
+  padding: 0.55rem 0.85rem !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.preview-frame {
+  background: var(--rc-canvas) !important;
+  border: 1px solid var(--rc-border) !important;
+  border-radius: 0 0 var(--rc-radius) var(--rc-radius) !important;
+  padding: 1.15rem !important;
+  box-shadow: none !important;
+  max-height: 76vh;
+  overflow: auto;
+}
+
+/* Strictly preserve pure white A4 resume sheet */
+.preview-frame .resume-paper {
+  background: #FFFFFF !important;
+  color: #111111 !important;
+  border: none !important;
+  box-shadow: var(--rc-shadow-paper) !important;
+  border-radius: 2px !important;
+  margin: 0 auto !important;
+}
+
+/* --- 14. ALERTS, TOASTS, MODALS, FOOTER --- */
+.resume-paper.has-custom-typo,
+.preview-frame .resume-paper {
+  color: #111111 !important;
+}
+
+.nb-alert,
+.studio-wrap .nb-alert {
+  background: var(--rc-bg-secondary) !important;
+  border: 1px solid var(--rc-border) !important;
+  border-left: 3px solid var(--rc-info) !important;
+  border-radius: var(--rc-radius-sm) !important;
+  color: var(--rc-text-secondary) !important;
+  box-shadow: none !important;
+}
+
+.nb-alert-warn,
+.studio-wrap .nb-alert-warn {
+  border-left-color: var(--rc-accent) !important;
+  background: var(--rc-accent-soft) !important;
+  color: var(--rc-text) !important;
+}
+
+.nb-toast {
+  background: var(--rc-elevated) !important;
+  color: var(--rc-text) !important;
+  border: 1px solid var(--rc-border-strong) !important;
+  border-radius: var(--rc-radius-sm) !important;
+  box-shadow: var(--rc-shadow-popover) !important;
+}
+
+.footer {
+  background: var(--rc-bg-secondary) !important;
+  border-top: 1px solid var(--rc-border) !important;
+  color: var(--rc-text-secondary) !important;
+  padding: 1.75rem 0 !important;
+}
+
+.footer-brand {
+  color: var(--rc-text) !important;
+  font-family: var(--rc-font-ui) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+}
+
+.footer-links a {
+  color: var(--rc-text-secondary) !important;
+  font-size: 0.85rem !important;
+}
+
+.footer-links a:hover {
+  color: var(--rc-accent) !important;
+}
+
+/* --- 15. MOBILE & TABLET RESPONSIVENESS --- */
+.mobile-dock {
+  background: var(--rc-nav-bg) !important;
+  backdrop-filter: blur(12px);
+  border-top: 1px solid var(--rc-border) !important;
+  box-shadow: none !important;
+}
+
+.mobile-dock a {
+  color: var(--rc-text-secondary) !important;
+  font-size: 0.76rem !important;
+  font-weight: 500 !important;
+}
+
+.mobile-dock a.is-primary {
+  background: var(--rc-accent) !important;
+  color: #111116 !important;
+  border-radius: var(--rc-radius-xs) !important;
+  font-weight: 600 !important;
+}
+
+@media (max-width: 1024px) {
+  .studio-wrap .studio-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .studio-wrap .studio-toolbar,
+  .studio-wrap .studio-preview-col {
+    position: static !important;
+  }
+  .preview-frame {
+    max-height: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .nav-links {
+    background: var(--rc-bg-secondary) !important;
+    border-bottom: 1px solid var(--rc-border) !important;
+    box-shadow: var(--rc-shadow-popover) !important;
+  }
+  .hero,
+  .hero-home {
+    padding: 1.5rem 0 !important;
+  }
+  .hero-title {
+    font-size: 1.65rem !important;
+  }
+  .studio-wrap .card {
+    padding: 1.05rem !important;
+  }
+  .preview-frame {
+    padding: 0.65rem !important;
+  }
+}
+
+/* --- 16. PRINT SAFETY (Never darken printed sheets!) --- */
+@media print {
+  html, body, main, .resume-editor {
+    background: #FFFFFF !important;
+    background-image: none !important;
+    color: #000000 !important;
+  }
+  .preview-frame .resume-paper {
+    box-shadow: none !important;
+  }
+}

@@ -1,28 +1,23 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="format-detection" content="telephone=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Rolecraft">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark">
   <script>
     (function () {
-      try {
-        var saved = localStorage.getItem('color-scheme');
-        if (saved === 'dark' || saved === 'light') {
-          document.querySelector('meta[name="color-scheme"]').content = saved;
-          document.documentElement.setAttribute('data-theme', saved);
-        }
-      } catch (e) {}
+      try { localStorage.setItem('color-scheme', 'dark'); } catch (e) {}
+      document.documentElement.setAttribute('data-theme', 'dark');
     })();
   </script>
   <title>{% block title %}Rolecraft — Dynamic Resume Generator{% endblock %}</title>
   <meta name="description" content="Rolecraft — Dynamic Resume Generator with live A4 preview, ATS effectiveness scoring, JD keyword matching, and crisp PDF/DOCX export.">
-  <meta name="theme-color" content="#FFD23F">
+  <meta name="theme-color" content="#0F0E15">
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
   <link rel="shortcut icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
   <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
@@ -52,10 +47,6 @@
         <li><a href="{{ url_for('account_page') }}" {% if request.path == '/account' %}class="active"{% endif %}>{{ 'Account' if current_user else 'Sign In' }}</a></li>
       </ul>
       <div class="nav-actions">
-        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle color theme" title="Switch light / dark theme">
-          <span class="theme-icon-dark" aria-hidden="true">&#9790;</span>
-          <span class="theme-icon-light" aria-hidden="true">&#9728;</span>
-        </button>
         <button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="nav-links">MENU</button>
       </div>
     </div>

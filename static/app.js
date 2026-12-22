@@ -29,66 +29,11 @@
     }, 3500);
   };
 
-  /* --- Two-state Theme Toggle (<meta name="color-scheme"> + localStorage) --- */
+  /* --- Locked Dark Mode --- */
   var meta = document.querySelector('meta[name="color-scheme"]');
-  var themeBtn = document.getElementById('theme-toggle');
-  var mqDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-
-  function systemScheme() {
-    return mqDark && mqDark.matches ? 'dark' : 'light';
-  }
-
-  function currentStored() {
-    try {
-      var val = localStorage.getItem('color-scheme');
-      return (val === 'dark' || val === 'light') ? val : null;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function renderedScheme() {
-    return currentStored() || systemScheme();
-  }
-
-  function applyScheme(stored) {
-    var content = stored || 'light dark';
-    if (meta) meta.content = content;
-    var resolved = stored || systemScheme();
-    document.documentElement.setAttribute('data-theme', resolved);
-    if (themeBtn) {
-      themeBtn.setAttribute('aria-pressed', resolved === 'dark' ? 'true' : 'false');
-      themeBtn.setAttribute('aria-label', resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
-    }
-  }
-
-  if (themeBtn) {
-    applyScheme(currentStored());
-    themeBtn.addEventListener('click', function () {
-      var target = renderedScheme() === 'dark' ? 'light' : 'dark';
-      var nextStored = target === systemScheme() ? null : target;
-      try {
-        if (nextStored) {
-          localStorage.setItem('color-scheme', nextStored);
-        } else {
-          localStorage.removeItem('color-scheme');
-        }
-      } catch (e) {}
-      applyScheme(nextStored);
-    });
-  }
-
-  window.addEventListener('storage', function (e) {
-    if (e.key === 'color-scheme') {
-      applyScheme(currentStored());
-    }
-  });
-
-  if (mqDark && mqDark.addEventListener) {
-    mqDark.addEventListener('change', function () {
-      if (!currentStored()) applyScheme(null);
-    });
-  }
+  if (meta) meta.content = 'dark';
+  document.documentElement.setAttribute('data-theme', 'dark');
+  try { localStorage.setItem('color-scheme', 'dark'); } catch (e) {}
 
   /* --- Nav Scroll Shadow & Reading Progress --- */
   var nav = document.querySelector('.nav');

@@ -2462,16 +2462,39 @@ summary,
    ============================================================ */
 
 /* 1. Calmer, higher-contrast surfaces & borders inside .studio-wrap */
+/* --- GLOBAL EDITOR / WORKSPACE BACKGROUND (Every Page, Crisp Cards Above) --- */
+main,
+.resume-editor {
+  background-color: #07060C;
+  background-image:
+    linear-gradient(180deg, rgba(7, 6, 12, 0.20) 0%, rgba(7, 6, 12, 0.34) 100%),
+    url("/static/images/rolecraft-editor-bg.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+
+/* iOS Safari & tablets: avoid broken fixed-attachment zoom */
+@media (max-width: 1024px) {
+  main,
+  .resume-editor {
+    background-attachment: scroll;
+  }
+}
+
 .studio-wrap {
   --studio-border: 2px solid rgba(17, 17, 24, 0.22);
   --studio-border-strong: 2px solid var(--ink);
   --studio-shadow: 0 3px 0 0 rgba(17, 17, 24, 0.14);
   --studio-shadow-hover: 0 5px 0 0 rgba(17, 17, 24, 0.22);
-  --studio-card-bg: #FFFFFF;
+  --studio-card-bg: rgba(255, 255, 255, 0.96);
   --studio-card-sub: #F7F4EC;
   --studio-input-bg: #FFFFFF;
   --studio-muted: #52525E;
   --studio-accent-ring: rgba(116, 185, 255, 0.45);
+  background: transparent;
   padding: 1.75rem 0 4rem;
 }
 
@@ -2481,8 +2504,8 @@ summary,
   --studio-border-strong: 2px solid #6F6D8F;
   --studio-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.45);
   --studio-shadow-hover: 0 6px 0 0 rgba(0, 0, 0, 0.6);
-  --studio-card-bg: #1B1A24;
-  --studio-card-sub: #242331;
+  --studio-card-bg: rgba(22, 21, 31, 0.94);
+  --studio-card-sub: rgba(36, 35, 49, 0.94);
   --studio-input-bg: #13121A;
   --studio-muted: #B8B8C8;
   --studio-accent-ring: rgba(255, 210, 63, 0.35);
@@ -2494,8 +2517,8 @@ summary,
     --studio-border-strong: 2px solid #6F6D8F;
     --studio-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.45);
     --studio-shadow-hover: 0 6px 0 0 rgba(0, 0, 0, 0.6);
-    --studio-card-bg: #1B1A24;
-    --studio-card-sub: #242331;
+    --studio-card-bg: rgba(22, 21, 31, 0.94);
+    --studio-card-sub: rgba(36, 35, 49, 0.94);
     --studio-input-bg: #13121A;
     --studio-muted: #B8B8C8;
     --studio-accent-ring: rgba(255, 210, 63, 0.35);
@@ -3080,6 +3103,12 @@ summary,
 }
 
 @media print {
+  main,
+  .resume-editor {
+    background: #FFFFFF !important;
+    background-image: none !important;
+    min-height: 0 !important;
+  }
   .section-jump-bar,
   .preview-toolbar {
     display: none !important;
